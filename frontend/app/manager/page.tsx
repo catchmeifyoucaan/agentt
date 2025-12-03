@@ -20,6 +20,7 @@ interface ManagerCommandResult {
     confidence: number;
   };
   response: string;
+  parsedResponse?: any; // New property for structured responses
   executedActions: Array<{
     type: string;
     params: any;
@@ -100,6 +101,17 @@ export default function ManagerAgentPage() {
       }
 
       const result: ManagerCommandResult = await response.json();
+
+      // Attempt to parse response for specific commands
+      if (cmd === 'generate health report') {
+        try {
+          result.parsedResponse = JSON.parse(result.response);
+        } catch (parseError) {
+          console.warn('Failed to parse health report response as JSON:', parseError);
+          // Keep original string response if parsing fails
+        }
+      }
+
       setResults((prev) => [result, ...prev]);
       toast({
         title: 'Command Executed',
@@ -245,7 +257,11 @@ export default function ManagerAgentPage() {
                 <p className="font-mono text-sm text-blue-600 dark:text-blue-400">
                   &gt; {res.command}
                 </p>
-                <p className="text-gray-800 dark:text-gray-200 mt-1">{res.response}</p>
+                {res.command === 'generate health report' && res.parsedResponse ? (
+                  <HealthReportDisplay report={res.parsedResponse} />
+                ) : (
+                  <p className="text-gray-800 dark:text-gray-200 mt-1">{res.response}</p>
+                )}
                 {res.executedActions.map((action, idx) => (
                   <div key={idx} className="ml-4 mt-2 text-sm">
                     <p className="text-gray-600 dark:text-gray-400">
@@ -335,3 +351,97 @@ export default function ManagerAgentPage() {
     </div>
   );
 }
+
+interface HealthReportProps {
+  report: {
+    timestamp: string;
+    overall: 'healthy' | 'degraded' | 'critical';
+    issues: Array<{
+      type: string;
+      severity: 'warning' | 'critical';
+      message: string;
+      action: string;
+    }>;
+    stats: {
+      jobs: {
+        active?: number;
+        pending?: number;
+        failed?: number;
+        completed?: number;
+      };
+      system: {
+        cpu: { count: number; model: string; speed: number };
+        memory: { total: string; free: string; used: string; usagePercent: string };
+        disk?: { total: string; used: string; available: string; usagePercent: string };
+        loadAverage: number[];
+      };
+      process: {
+        uptime: string;
+        memory: { heapUsed: string; heapTotal: string; rss: string };
+        pid: number;
+      };
+      error?: string;
+    };
+    error?: string;
+  };
+}
+
+const HealthReportDisplay: React.FC<HealthReportProps> = ({ report }) => {
+  const getOverallStatusColor = (status: string) => {
+    switch (status) {
+      case 'healthy':
+        return 'text-green-500';
+      case 'degraded':
+        return 'text-yellow-500';
+      case 'critical':
+        return 'text-red-500';
+      default:
+        return 'text-gray-500';
+    }
+  };
+
+  return (
+    <div className="mt-2 text-gray-800 dark:text-gray-200">
+      <h3 className="text-md font-semibold mb-2">Health Report ({new Date(report.timestamp).toLocaleString()})</h3>
+      <p className="mb-2">
+        Overall Status: <span className={`font-bold ${getOverallStatusColor(report.overall)}`}>{report.overall.toUpperCase()}</span>
+      </p>
+
+      {report.issues && report.issues.length > 0 && (
+        <div className="mb-2">
+          <h4 className="font-semibold text-sm mb-1">Issues:</h4>
+          <ul className="list-disc list-inside text-sm ml-2">
+            {report.issues.map((issue, idx) => (
+              <li key={idx} className={issue.severity === 'critical' ? 'text-red-400' : 'text-yellow-400'}>
+                **{issue.severity.toUpperCase()}**: {issue.message} (Action: {issue.action})
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {report.stats && (
+        <div className="mb-2">
+          <h4 className="font-semibold text-sm mb-1">Statistics:</h4>
+          {report.stats.jobs && (
+            <div className="ml-2 text-sm">
+              <p>Jobs: Active: {report.stats.jobs.active || 0}, Pending: {report.stats.jobs.pending || 0}, Failed: {report.stats.jobs.failed || 0}, Completed: {report.stats.jobs.completed || 0}</p>
+            </div>
+          )}
+          {report.stats.system && (
+            <div className="ml-2 text-sm mt-1">
+              <p>System Memory: Total: {report.stats.system.memory.total}, Used: {report.stats.system.memory.used} ({report.stats.system.memory.usagePercent})</p>
+              {report.stats.system.disk && <p>Disk Usage: Used: {report.stats.system.disk.used}, Total: {report.stats.system.disk.total} ({report.stats.system.disk.usagePercent})</p>}
+              <p>CPU Model: {report.stats.system.cpu.model} (Cores: {report.stats.system.cpu.count})</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {report.error && (
+        <p className="text-red-500 text-sm mt-2">Report Error: {report.error}</p>
+      )}
+    </div>
+  );
+};
+

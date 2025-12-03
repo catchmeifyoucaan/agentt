@@ -43,6 +43,9 @@ export class VisualRegressionAgent extends BaseAgent<VisualRegressionJob> {
     super('visual-regression');
   }
 
+  public readonly name: string = 'Visual Regression Agent';
+  public readonly description: string = 'Detects visual regressions in web applications.';
+
   protected getSteps() {
     return [
       { name: 'Load baseline screenshots' },

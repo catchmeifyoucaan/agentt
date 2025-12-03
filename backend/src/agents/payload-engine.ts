@@ -130,6 +130,9 @@ export class PayloadEngineAgent extends BaseAgent<PayloadEngineJob> {
     super('payload-engine');
   }
 
+  public readonly name: string = 'Payload Engine Agent';
+  public readonly description: string = 'Generates and manages payloads for various attacks.';
+
   protected getSteps() {
     return [
       { name: 'Load payload history' },

@@ -12,11 +12,11 @@
 
 import { Job } from 'bullmq';
 import { BaseAgent } from './base';
+import { BaseJob } from '../../../shared/types';
 import logger from '../utils/logger';
 import database from '../services/database';
 
-interface LDAPJob {
-  programId: string;
+interface LDAPJob extends BaseJob {
   scanId: string;
   urls: string[];
   options?: {
@@ -121,8 +121,11 @@ const LDAP_ATTRIBUTES = [
 
 export class LDAPInjectionAgent extends BaseAgent<LDAPJob> {
   constructor() {
-    super('ldapinjection');
+    super('ldap-injection');
   }
+
+  public readonly name: string = 'LDAP Injection Agent';
+  public readonly description: string = 'LDAP Injection agent for security analysis.';
 
   protected getSteps() {
     return [

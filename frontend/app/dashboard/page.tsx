@@ -36,9 +36,7 @@ export default function Dashboard() {
     setIsStartingQuick(true);
     try {
       // 1. Create or find program
-      // Simplified: Try to create, if it exists, we might need to handle that or just create a job on existing.
-      // For now, let's assume we create a new one for simplicity or use existing logic if I could check.
-      // Actually, best to check if one exists first.
+
       const existingProgram = programs?.find((p: any) => p.name === quickDomain);
       let programId = existingProgram?.id;
 

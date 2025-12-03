@@ -27,6 +27,9 @@ export class ConfirmAgent extends BaseAgent<ConfirmJob> {
   constructor() {
     super('confirm');
   }
+
+  public readonly name: string = 'Confirm Agent';
+  public readonly description: string = 'Confirms and validates detected vulnerabilities.';
   protected getSteps() {
     return [
       {

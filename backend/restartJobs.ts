@@ -1,9 +1,10 @@
-import { QueueService } from './src/services/queue';
+import queueService from './src/services/queue';
 import logger from './src/utils/logger';
-import { AgentType } from './shared/types'; // Assuming shared types are accessible
+import { AgentType } from '../shared/types'; // Fixed path to shared types
 
 async function restartJobs() {
-  const queueService = QueueService;
+  // queueService is already the instance
+  // const queueService = QueueService; // Remove this line
 
   const agentTypes: AgentType[] = [
     'discovery',
@@ -57,7 +58,8 @@ async function restartJobs() {
     }
   }
   logger.info('Finished attempting to restart jobs.');
-  await queueService.close(); // Close the queue connection after operations
+  // queueService.close(); // QueueService is a singleton and doesn't need closing here or doesn't expose it
+  process.exit(0);
 }
 
 restartJobs().catch((error) => {

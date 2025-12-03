@@ -74,6 +74,9 @@ export class GraphQLAgent extends BaseAgent<GraphQLJob> {
     super('graphql' as any);
   }
 
+  public readonly name: string = 'Graph QL Agent';
+  public readonly description: string = 'Graph QL agent for security analysis.';
+
   protected getSteps() {
     return [
       {
@@ -215,7 +218,7 @@ export class GraphQLAgent extends BaseAgent<GraphQLJob> {
         programId,
         'graphql',
         'complete',
-        'success',
+        'info',
         `Found ${result.vulnerabilities.length} GraphQL vulnerabilities in ${result.executionTime}ms`
       );
 

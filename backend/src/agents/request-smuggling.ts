@@ -47,6 +47,9 @@ export class RequestSmugglingAgent extends BaseAgent<RequestSmugglingJob> {
     super('request-smuggling');
   }
 
+  public readonly name: string = 'Request Smuggling Agent';
+  public readonly description: string = 'Detects HTTP Request Smuggling vulnerabilities.';
+
   protected getSteps() {
     return [
       { name: 'Analyze target infrastructure' },

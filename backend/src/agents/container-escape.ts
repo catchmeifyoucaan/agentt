@@ -92,6 +92,9 @@ export class ContainerEscapeAgent extends BaseAgent<ContainerEscapeJob> {
     super('container-escape' as any);
   }
 
+  public readonly name: string = 'Container Escape Agent';
+  public readonly description: string = 'Detects container escape vulnerabilities.';
+
   protected getSteps() {
     return [
       { name: 'Detect container environment', metadata: { phase: 'detection' } },
@@ -225,7 +228,7 @@ export class ContainerEscapeAgent extends BaseAgent<ContainerEscapeJob> {
         programId,
         'container-escape',
         'complete',
-        'success',
+        'info',
         `Found ${result.vulnerabilities.length} container escape vulnerabilities in ${result.executionTime}ms`
       );
 

@@ -118,6 +118,9 @@ export class GitLeaksAgent extends BaseAgent<GitLeaksJob> {
     super('gitleaks' as any);
   }
 
+  public readonly name: string = 'Git Leaks Agent';
+  public readonly description: string = 'Git Leaks agent for security analysis.';
+
   protected getSteps() {
     return [
       { name: 'Clone/fetch repositories', metadata: { phase: 'fetch' } },
@@ -210,7 +213,7 @@ export class GitLeaksAgent extends BaseAgent<GitLeaksJob> {
         programId,
         'gitleaks',
         'complete',
-        'success',
+        'info',
         `Found ${result.secrets.length} secrets (${verifiedCount} verified) across ${result.repositoriesScanned} repositories in ${result.executionTime}ms`
       );
 

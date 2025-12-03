@@ -159,11 +159,18 @@ export default function CertMonitorPage() {
     }
   };
 
-  const handleAddDomain = () => {
+  const handleAddDomain = async () => {
     if (!newDomain) return;
-    // In production, this would call the API
-    console.log('Adding domain:', newDomain);
-    setNewDomain('');
+    try {
+      // TODO: Implement proper programId selection in UI
+      const dummyProgramId = 'default-program-id'; // Placeholder for now
+      await certMonitorApi.addDomain(newDomain, dummyProgramId);
+      setNewDomain('');
+      fetchData(); // Refresh data after adding
+    } catch (error) {
+      console.error('Failed to add domain:', error);
+      // Display error to user
+    }
   };
 
   if (loading) {

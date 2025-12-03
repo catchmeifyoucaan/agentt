@@ -90,6 +90,13 @@ class EventService extends EventEmitter {
   }
 
   /**
+   * Generic publish method for internal events
+   */
+  public publish(event: string, data: any): void {
+    this.emit(event, data);
+  }
+
+  /**
    * Broadcast event to all connected clients
    */
   private broadcast(data: any): void {

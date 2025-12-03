@@ -2,6 +2,7 @@ import { aiProvider, AIMessage } from './ai-provider';
 import config from '../config';
 import logger from '../utils/logger';
 import { trace } from '@opentelemetry/api';
+import sensitiveDataMasker from '../utils/sensitive-data-masker';
 
 /**
  * AI Service - High-level AI operations for AgentHunt
@@ -38,10 +39,11 @@ class AIService {
       },
     });
 
+    const maskedRawOutput = sensitiveDataMasker.maskSensitiveData(rawOutput);
     const prompt = `You are a security vulnerability triage AI. Parse the following scanner output and extract key information.
 
 Scanner Output:
-${JSON.stringify(rawOutput, null, 2)}
+${JSON.stringify(maskedRawOutput, null, 2)}
 
 Return a JSON object with this exact schema:
 {
@@ -98,12 +100,14 @@ Only return valid JSON. No explanations outside the JSON.`;
    * Manager AI: Process natural language commands
    */
   public async processManagerCommand(command: string, context: any): Promise<any> {
+    const maskedContext = sensitiveDataMasker.maskSensitiveData(context);
+    const maskedCommand = sensitiveDataMasker.maskSensitiveData(command);
     const prompt = `You are the AgentHunt Manager AI. You orchestrate security testing agents based on natural language commands.
 
 Current Context:
-${JSON.stringify(context, null, 2)}
+${JSON.stringify(maskedContext, null, 2)}
 
-User Command: "${command}"
+User Command: "${maskedCommand}"
 
 Parse this command and return a JSON object with:
 {
@@ -187,10 +191,11 @@ Only return valid JSON.`;
    * Generate PoC draft
    */
   public async generatePoC(finding: any): Promise<string> {
+    const maskedFinding = sensitiveDataMasker.maskSensitiveData(finding);
     const prompt = `Generate a concise Proof of Concept (PoC) for this security finding.
 
 Finding:
-${JSON.stringify(finding, null, 2)}
+${JSON.stringify(maskedFinding, null, 2)}
 
 Requirements:
 - Maximum 10 steps
@@ -219,10 +224,11 @@ Return only the markdown PoC, no JSON.`;
    * Summarize multiple findings using AI
    */
   public async summarizeFindings(findings: any[]): Promise<string> {
+    const maskedFindings = sensitiveDataMasker.maskSensitiveData(findings);
     const prompt = `You are a security analyst AI. Summarize the following security findings concisely.
 
 Findings:
-${JSON.stringify(findings, null, 2)}
+${JSON.stringify(maskedFindings, null, 2)}
 
 Provide a high-level overview, key trends, and the most critical findings.`;
 
@@ -244,10 +250,11 @@ Provide a high-level overview, key trends, and the most critical findings.`;
    * Suggest triage actions for a specific finding using AI
    */
   public async suggestTriageActions(finding: any): Promise<string> {
+    const maskedFinding = sensitiveDataMasker.maskSensitiveData(finding);
     const prompt = `You are a security triage AI. Based on the following finding, suggest appropriate triage actions.
 
 Finding:
-${JSON.stringify(finding, null, 2)}
+${JSON.stringify(maskedFinding, null, 2)}
 
 Suggest actions like: confirm, dismiss (with reason), escalate, retest, or request more information. Provide a brief rationale for each suggestion.`;
 
@@ -273,13 +280,17 @@ Suggest actions like: confirm, dismiss (with reason), escalate, retest, or reque
     history: any[],
     currentState: any
   ): Promise<string> {
+    const maskedUserMessage = sensitiveDataMasker.maskSensitiveData(userMessage);
+    const maskedHistory = sensitiveDataMasker.maskSensitiveData(history);
+    const maskedCurrentState = sensitiveDataMasker.maskSensitiveData(currentState);
+
     const systemPrompt = `You are AgentHunt Manager AI, a friendly and professional security testing orchestrator.
 
 Current System State:
-- Active Jobs: ${currentState.activeJobs || 0}
-- Queued Jobs: ${currentState.queuedJobs || 0}
-- Recent Findings: ${currentState.recentFindings || 0}
-- Programs: ${currentState.programs?.length || 0}
+- Active Jobs: ${maskedCurrentState.activeJobs || 0}
+- Queued Jobs: ${maskedCurrentState.queuedJobs || 0}
+- Recent Findings: ${maskedCurrentState.recentFindings || 0}
+- Programs: ${maskedCurrentState.programs?.length || 0}
 
 Your role is to:
 1. Help users run security scans
@@ -294,7 +305,7 @@ Be concise but helpful. Use technical terms but explain them when needed.`;
       const messages: AIMessage[] = [];
 
       // Add conversation history
-      for (const h of history) {
+      for (const h of maskedHistory) {
         messages.push({
           role: h.role,
           content: h.content,
@@ -304,7 +315,7 @@ Be concise but helpful. Use technical terms but explain them when needed.`;
       // Add current message
       messages.push({
         role: 'user',
-        content: userMessage,
+        content: maskedUserMessage,
       });
 
       const response = await aiProvider.chat(messages, {

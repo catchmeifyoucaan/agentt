@@ -6,6 +6,7 @@
 import { Router, Request, Response } from 'express';
 import approvalService from '../../services/approval-service';
 import logger from '../../utils/logger';
+import { authMiddleware, adminMiddleware } from '../../middleware/auth';
 
 const router = Router();
 
@@ -13,7 +14,7 @@ const router = Router();
  * GET /api/approvals/pending
  * Get all pending approval requests
  */
-router.get('/pending', async (req: Request, res: Response) => {
+router.get('/pending', authMiddleware, async (req: Request, res: Response) => {
   try {
     const limit = parseInt(req.query.limit as string) || 50;
     const requests = await approvalService.getPendingRequests(limit);
@@ -36,21 +37,14 @@ router.get('/pending', async (req: Request, res: Response) => {
  * POST /api/approvals/:id/approve
  * Approve a pending request
  */
-router.post('/:id/approve', async (req: Request, res: Response) => {
+router.post('/:id/approve', authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    // In production, get user from authenticated session
-    const approvedBy = req.body.approvedBy || req.headers['x-user-id'] || 'admin';
-    const isAdmin = req.body.isAdmin !== false; // Default to true for now
+    // Get user from authenticated session
+    const approvedBy = req.user!.id;
+    const isAdmin = req.user!.isAdmin;
 
-    if (!isAdmin) {
-      return res.status(403).json({
-        success: false,
-        error: 'Only admin users can approve critical operations',
-      });
-    }
-
-    const decision = await approvalService.approveRequest(id, approvedBy as string, isAdmin);
+    const decision = await approvalService.approveRequest(id, approvedBy, isAdmin);
 
     res.json({
       success: true,
@@ -69,11 +63,13 @@ router.post('/:id/approve', async (req: Request, res: Response) => {
  * POST /api/approvals/:id/reject
  * Reject a pending request
  */
-router.post('/:id/reject', async (req: Request, res: Response) => {
+router.post('/:id/reject', authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { reason } = req.body;
-    const rejectedBy = req.body.rejectedBy || req.headers['x-user-id'] || 'admin';
+    // Get user from authenticated session
+    const rejectedBy = req.user!.id;
+    // const isAdmin = req.user!.isAdmin; // Not needed for reject logic itself
 
     if (!reason) {
       return res.status(400).json({
@@ -82,7 +78,7 @@ router.post('/:id/reject', async (req: Request, res: Response) => {
       });
     }
 
-    const decision = await approvalService.rejectRequest(id, rejectedBy as string, reason);
+    const decision = await approvalService.rejectRequest(id, rejectedBy, req.user!.isAdmin); // Pass isAdmin for logging/audit
 
     res.json({
       success: true,
@@ -101,7 +97,7 @@ router.post('/:id/reject', async (req: Request, res: Response) => {
  * GET /api/approvals/:id/status
  * Check if a request has been approved
  */
-router.get('/:id/status', async (req: Request, res: Response) => {
+router.get('/:id/status', authMiddleware, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const isApproved = await approvalService.isApproved(id);
@@ -124,7 +120,7 @@ router.get('/:id/status', async (req: Request, res: Response) => {
  * GET /api/approvals/audit
  * Get audit log for approvals
  */
-router.get('/audit', async (req: Request, res: Response) => {
+router.get('/audit', authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
   try {
     const { eventType, startDate, endDate, limit } = req.query;
 
@@ -156,7 +152,7 @@ router.get('/audit', async (req: Request, res: Response) => {
  * POST /api/approvals/expire
  * Manually expire old pending requests
  */
-router.post('/expire', async (req: Request, res: Response) => {
+router.post('/expire', authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
   try {
     const expiredCount = await approvalService.expireOldRequests();
 

@@ -89,6 +89,9 @@ export class DarkWebIntelAgent extends BaseAgent<DarkWebIntelJob> {
     super('darkweb-intel' as any);
   }
 
+  public readonly name: string = 'Dark Web Intel Agent';
+  public readonly description: string = 'Dark Web Intel agent for security analysis.';
+
   protected getSteps() {
     return [
       { name: 'Search pastebin sites', metadata: { phase: 'pastebin-search' } },
@@ -179,7 +182,7 @@ export class DarkWebIntelAgent extends BaseAgent<DarkWebIntelJob> {
         programId,
         'darkweb-intel',
         'complete',
-        'success',
+        'info',
         `Found ${result.findings.length} dark web intelligence findings from ${result.sourcesChecked} sources in ${result.executionTime}ms`
       );
 

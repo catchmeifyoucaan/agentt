@@ -112,6 +112,9 @@ export class SupplyChainAgent extends BaseAgent<SupplyChainJob> {
     super('supply-chain' as any);
   }
 
+  public readonly name: string = 'Supply Chain Agent';
+  public readonly description: string = 'Analyzes software supply chain for vulnerabilities.';
+
   protected getSteps() {
     return [
       { name: 'Parse dependency manifests', metadata: { phase: 'parsing' } },
@@ -200,7 +203,7 @@ export class SupplyChainAgent extends BaseAgent<SupplyChainJob> {
         programId,
         'supply-chain',
         'complete',
-        'success',
+        'info',
         `Found ${result.vulnerabilities.length} supply chain vulnerabilities in ${result.packagesScanned} packages scanned in ${result.executionTime}ms`
       );
 

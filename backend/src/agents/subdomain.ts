@@ -22,6 +22,9 @@ export class SubdomainAgent extends BaseAgent<SubdomainJob> {
   constructor() {
     super('subdomain');
   }
+
+  public readonly name: string = 'Subdomain Agent';
+  public readonly description: string = 'Discovers subdomains of target assets.';
   protected getSteps() {
     return [
       {

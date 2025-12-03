@@ -58,6 +58,9 @@ export class WAFBypassAgent extends BaseAgent<WAFBypassJob> {
     super('waf-bypass');
   }
 
+  public readonly name: string = 'WAF Bypass Agent';
+  public readonly description: string = 'WAF Bypass agent for security analysis.';
+
   protected getSteps() {
     return [
       { name: 'Detect WAF type' },

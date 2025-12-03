@@ -227,6 +227,88 @@ router.put('/', async (req, res) => {
   }
 });
 
+// Get agent-specific settings
+router.get('/agents/:agentType', async (req, res) => {
+  try {
+    const { agentType } = req.params;
+    let agentSettings = {};
+
+    try {
+      const result = await database.query(
+        'SELECT config FROM agent_settings WHERE agent_type = $1 ORDER BY updated_at DESC LIMIT 1',
+        [agentType]
+      );
+      if (result.rows.length > 0) {
+        agentSettings = result.rows[0].config;
+      }
+    } catch (dbError) {
+      // If table doesn't exist yet, return empty settings
+      console.log(`Agent settings table not found or unavailable for ${agentType}, returning empty.`, dbError.message);
+    }
+    
+    res.json({ agentType, settings: agentSettings });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Update agent-specific settings
+router.put('/agents/:agentType', async (req, res) => {
+  try {
+    const { agentType } = req.params;
+    const { settings } = req.body;
+
+    if (!settings) {
+      return res.status(400).json({ error: 'Settings object is required' });
+    }
+
+    try {
+      // Ensure uuid_generate_v4() is available (requires `CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`)
+      await database.query(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
+
+      // Ensure agent_settings table exists
+      await database.query(`
+        CREATE TABLE IF NOT EXISTS agent_settings (
+          id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+          agent_type VARCHAR(255) NOT NULL UNIQUE,
+          config JSONB NOT NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+
+      // Update or insert agent settings
+      const existing = await database.query(
+        'SELECT id FROM agent_settings WHERE agent_type = $1',
+        [agentType]
+      );
+
+      if (existing.rows.length > 0) {
+        await database.query(
+          'UPDATE agent_settings SET config = $1, updated_at = CURRENT_TIMESTAMP WHERE agent_type = $2',
+          [JSON.stringify(settings), agentType]
+        );
+      } else {
+        await database.query(
+          'INSERT INTO agent_settings (agent_type, config) VALUES ($1, $2)',
+          [agentType, JSON.stringify(settings)]
+        );
+      }
+      
+    } catch (dbError: any) {
+      console.error('Failed to save agent settings to database:', dbError);
+      return res.status(500).json({ error: 'Failed to save agent settings to database: ' + dbError.message });
+    }
+
+    res.json({
+      success: true,
+      message: `Settings for ${agentType} saved successfully`,
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Get integration status (check if API keys are configured)
 router.get('/status', async (req, res) => {
   try {

@@ -14,11 +14,11 @@
 
 import { Job } from 'bullmq';
 import { BaseAgent } from './base';
+import { BaseJob } from '../../../shared/types';
 import logger from '../utils/logger';
 import database from '../services/database';
 
-interface NoSQLJob {
-  programId: string;
+interface NoSQLJob extends BaseJob {
   scanId: string;
   urls: string[];
   options?: {
@@ -144,8 +144,11 @@ const REDIS_PAYLOADS = {
 
 export class NoSQLInjectionAgent extends BaseAgent<NoSQLJob> {
   constructor() {
-    super('nosqlinjection');
+    super('nosql-injection');
   }
+
+  public readonly name: string = 'No SQL Injection Agent';
+  public readonly description: string = 'No SQL Injection agent for security analysis.';
 
   protected getSteps() {
     return [

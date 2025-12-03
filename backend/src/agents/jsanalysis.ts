@@ -87,6 +87,9 @@ export class JsAnalysisAgent extends BaseAgent<JsAnalysisJob> {
   constructor() {
     super('jsanalysis' as any);
   }
+
+  public readonly name: string = 'Js Analysis Agent';
+  public readonly description: string = 'Js Analysis agent for security analysis.';
   protected getSteps() {
     return [
       {

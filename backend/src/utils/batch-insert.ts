@@ -1,5 +1,7 @@
 import database from '../services/database';
 import logger from '../utils/logger';
+import { CopyStreamQuery } from 'pg-copy-streams';
+import { Transform } from 'stream';
 
 /**
  * Batch Insert Utility
@@ -79,10 +81,68 @@ export async function batchInsertAssets(assets: AssetInsert[], batchSize = 1000)
 /**
  * Batch insert using PostgreSQL COPY (fastest method, 10-50x faster than INSERT)
  * Use for very large batches (>10k rows)
- * Note: COPY requires pg-copy-streams package, using batch INSERT for now
+ * Note: COPY requires pg-copy-streams package, now implemented.
  */
 export async function bulkCopyAssets(assets: AssetInsert[]): Promise<number> {
-  // For now, use batch insert for simplicity
-  // Can be enhanced with pg-copy-streams later if needed
-  return batchInsertAssets(assets, 5000);
+  if (assets.length === 0) return 0;
+
+  let totalInserted = 0;
+  const client = await database.getClient();
+
+  try {
+    const copyCommand = `COPY assets (program_id, type, value, source, metadata, discovered_at, last_scanned) FROM STDIN WITH (FORMAT csv, DELIMITER E'\\t', NULL '', ENCODING 'UTF8')`;
+    const stream = client.query(CopyStreamQuery(copyCommand));
+
+    const transformer = new Transform({
+      writableObjectMode: true,
+      transform(asset: AssetInsert, encoding, callback) {
+        // Format asset into a TSV line for COPY command
+        const row = [
+          asset.programId,
+          asset.type,
+          asset.value,
+          asset.source || 'unknown',
+          JSON.stringify(asset.metadata || {}),
+          new Date().toISOString(), // discovered_at
+          new Date().toISOString(), // last_scanned
+        ].map(col => {
+          // Escape special characters for CSV format
+          if (typeof col === 'string') {
+            return col.replace(/\t/g, '\\t').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
+          }
+          return col;
+        }).join('\t'); // Use tab as delimiter for TSV
+
+        this.push(row + '\n');
+        callback();
+      },
+    });
+
+    // Pipe assets through transformer to the COPY stream
+    for (const asset of assets) {
+      transformer.write(asset);
+    }
+    transformer.end(); // Signal end of input
+
+    await new Promise<void>((resolve, reject) => {
+      stream.on('error', reject);
+      stream.on('end', () => {
+        // PostgreSQL COPY command doesn't return rowCount directly on stream end.
+        // We assume all provided assets were attempted to be inserted.
+        // For accurate count, a separate SELECT COUNT(*) or returning clause would be needed,
+        // but COPY is primarily for speed.
+        totalInserted = assets.length; 
+        resolve();
+      });
+      transformer.pipe(stream);
+    });
+
+    logger.debug({ count: totalInserted, total: assets.length }, 'Bulk copied assets using COPY');
+    return totalInserted;
+  } catch (error) {
+    logger.error({ error, count: assets.length }, 'Bulk COPY failed');
+    throw error;
+  } finally {
+    client.release();
+  }
 }

@@ -93,6 +93,9 @@ export class BrandImpersonationAgent extends BaseAgent<BrandImpersonationJob> {
     super('brand-impersonation' as any);
   }
 
+  public readonly name: string = 'Brand Impersonation Agent';
+  public readonly description: string = 'Detects brand abuse and impersonation attempts across various platforms.';
+
   protected getSteps() {
     return [
       { name: 'Generate typosquatting variants', metadata: { phase: 'generation' } },
@@ -181,7 +184,7 @@ export class BrandImpersonationAgent extends BaseAgent<BrandImpersonationJob> {
         programId,
         'brand-impersonation',
         'complete',
-        'success',
+        'info',
         `Found ${result.threats.length} brand impersonation threats from ${result.domainsChecked} domains checked in ${result.executionTime}ms`
       );
 

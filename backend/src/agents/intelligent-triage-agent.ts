@@ -37,6 +37,9 @@ export class IntelligentTriageAgent extends BaseAgent<TriageJob> {
     super('triage');
   }
 
+  public readonly name: string = 'Intelligent Triage Agent';
+  public readonly description: string = 'Triage and prioritize vulnerabilities intelligently.';
+
   protected getSteps(): Array<{ name: string; metadata?: any }> {
     return [
       { name: 'load_findings', metadata: { description: 'Load vulnerability findings' } },

@@ -61,6 +61,9 @@ export class XssAgent extends BaseAgent<XssJob> {
   constructor() {
     super('xss' as any);
   }
+
+  public readonly name: string = 'Xss Agent';
+  public readonly description: string = 'Detects Cross-Site Scripting (XSS) vulnerabilities.';
   protected getSteps() {
     return [
       {

@@ -18,6 +18,7 @@ import tls from 'tls';
 import { URL } from 'url';
 import { EventEmitter } from 'events';
 import { v4 as uuidv4 } from 'uuid';
+// @ts-ignore
 import forge from 'node-forge';
 import zlib from 'zlib';
 import logger from '../../utils/logger';
@@ -280,7 +281,7 @@ export class ProxyCore extends EventEmitter {
       this.server.on('connect', (req, socket, head) => this.handleConnect(req, socket, head));
 
       // Handle WebSocket upgrades
-      this.server.on('upgrade', (req, socket, head) => this.handleUpgrade(req, socket, head));
+      this.server.on('upgrade', (req, socket, head) => this.handleUpgrade(req, socket as any, head));
 
       this.server.on('error', (err) => {
         logger.error({ error: err }, 'Proxy server error');
@@ -382,7 +383,7 @@ export class ProxyCore extends EventEmitter {
 
   private handleConnect(
     req: http.IncomingMessage,
-    clientSocket: net.Socket,
+    clientSocket: any, // Cast to any to avoid type mismatch with net.Socket vs Duplex
     head: Buffer
   ): void {
     const [host, portStr] = (req.url || '').split(':');
@@ -401,7 +402,7 @@ export class ProxyCore extends EventEmitter {
     const { cert, key } = this.ca.generateHostCertificate(host);
 
     // Create TLS server for this connection
-    const tlsOptions: tls.TlsOptions = {
+    const tlsOptions: any = {
       key,
       cert,
       isServer: true,

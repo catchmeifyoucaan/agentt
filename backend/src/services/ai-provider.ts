@@ -272,6 +272,20 @@ export class MultiAIProvider {
   }
 
   /**
+   * Complete a prompt (text generation) - legacy compatibility wrapper
+   */
+  async complete(
+    prompt: string,
+    preferredProvider?: string
+  ): Promise<string> {
+    const result = await this.chat(
+      [{ role: 'user', content: prompt }],
+      { preferredProvider }
+    );
+    return result.content;
+  }
+
+  /**
    * Calculate estimated cost for AI response
    */
   private calculateCost(response: AIResponse): number {

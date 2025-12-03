@@ -85,6 +85,9 @@ export class OAuthAgent extends BaseAgent<OAuthJob> {
     super('oauth');
   }
 
+  public readonly name: string = 'O Auth Agent';
+  public readonly description: string = 'O Auth agent for security analysis.';
+
   protected getSteps() {
     return [
       { name: 'Discover OAuth endpoints' },

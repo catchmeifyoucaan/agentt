@@ -39,6 +39,7 @@ import {
   Wifi,
   Server,
 } from 'lucide-react';
+import { v4 as uuidv4 } from 'uuid';
 
 // Types
 interface InterceptedRequest {
@@ -48,7 +49,7 @@ interface InterceptedRequest {
   url: string;
   host: string;
   path: string;
-  headers: Record<string, string>;
+  headers: Record<string, string | string[]>;
   body?: string;
   statusCode?: number;
   responseTime?: number;
@@ -92,14 +93,35 @@ export default function InterceptorPage() {
   // Intruder state
   const [intruderRequest, setIntruderRequest] = useState('');
   const [intruderPayloads, setIntruderPayloads] = useState('');
+  const [intruderPayloadType, setIntruderPayloadType] = useState('Simple list');
+  const [intruderAttackType, setIntruderAttackType] = useState('race');
+  const [intruderUseLastByteSync, setIntruderUseLastByteSync] = useState(true);
+  const [intruderUseHttp2, setIntruderUseHttp2] = useState(false);
+  const [scannerTargetUrl, setScannerTargetUrl] = useState('');
+  const [scannerScanType, setScannerScanType] = useState('Full Scan');
   const [attackResults, setAttackResults] = useState<AttackResult[]>([]);
   const [attackRunning, setAttackRunning] = useState(false);
+  const [isScanning, setIsScanning] = useState(false);
 
   // GraphQL state
   const [graphqlUrl, setGraphqlUrl] = useState('');
   const [graphqlQuery, setGraphqlQuery] = useState('');
   const [graphqlResult, setGraphqlResult] = useState('');
   const [graphqlSchema, setGraphqlSchema] = useState<any>(null);
+  const [isScanningGraphQL, setIsScanningGraphQL] = useState(false);
+  const [activeScans, setActiveScans] = useState<Array<{ id: string, type: 'scanner' | 'graphql', status: string, target: string }>>([]);
+  // Comparer state
+  const [comparerRequest1, setComparerRequest1] = useState('');
+  const [comparerRequest2, setComparerRequest2] = useState('');
+  // Settings state
+  const [listenPort, setListenPort] = useState(8080);
+  const [listenInterface, setListenInterface] = useState('127.0.0.1 (Loopback only)');
+  const [enableSslTlsInterception, setEnableSslTlsInterception] = useState(true);
+  const [useUpstreamProxy, setUseUpstreamProxy] = useState(false);
+  const [upstreamProxyHost, setUpstreamProxyHost] = useState('127.0.0.1');
+  const [upstreamProxyPort, setUpstreamProxyPort] = useState(8081);
+  const [maxHistorySize, setMaxHistorySize] = useState(10000);
+  const [requestTimeout, setRequestTimeout] = useState(30000);
 
   // WebSocket for real-time updates
   const wsRef = useRef<WebSocket | null>(null);
@@ -133,6 +155,46 @@ export default function InterceptorPage() {
 
     return () => ws.close();
   }, []);
+
+  // UseEffect for loading settings from localStorage on mount
+  useEffect(() => {
+    const savedSettings = localStorage.getItem('interceptorSettings');
+    if (savedSettings) {
+      const settings = JSON.parse(savedSettings);
+      setListenPort(settings.listenPort ?? 8080);
+      setListenInterface(settings.listenInterface ?? '127.0.0.1 (Loopback only)');
+      setEnableSslTlsInterception(settings.enableSslTlsInterception ?? true);
+      setUseUpstreamProxy(settings.useUpstreamProxy ?? false);
+      setUpstreamProxyHost(settings.upstreamProxyHost ?? '127.0.0.1');
+      setUpstreamProxyPort(settings.upstreamProxyPort ?? 8081);
+      setMaxHistorySize(settings.maxHistorySize ?? 10000);
+      setRequestTimeout(settings.requestTimeout ?? 30000);
+    }
+  }, []);
+
+  // UseEffect for saving settings to localStorage on state change
+  useEffect(() => {
+    const settings = {
+      listenPort,
+      listenInterface,
+      enableSslTlsInterception,
+      useUpstreamProxy,
+      upstreamProxyHost,
+      upstreamProxyPort,
+      maxHistorySize,
+      requestTimeout,
+    };
+    localStorage.setItem('interceptorSettings', JSON.stringify(settings));
+  }, [
+    listenPort,
+    listenInterface,
+    enableSslTlsInterception,
+    useUpstreamProxy,
+    upstreamProxyHost,
+    upstreamProxyPort,
+    maxHistorySize,
+    requestTimeout,
+  ]);
 
   // API calls
   const startProxy = async () => {
@@ -204,6 +266,95 @@ export default function InterceptorPage() {
     setActiveTab('intruder');
   };
 
+  const parseRawRequest = (rawRequest: string, originalRequest: InterceptedRequest): InterceptedRequest => {
+    try {
+      const lines = rawRequest.split('\r\n');
+      if (lines.length === 0) {
+        throw new Error('Empty request string');
+      }
+
+      let updatedMethod = originalRequest.method;
+      let updatedUrl = originalRequest.url;
+      let updatedHost = originalRequest.host;
+      let updatedPath = originalRequest.path;
+      let updatedHeaders: Record<string, string | string[]> = {};
+      let updatedBody: string | undefined = undefined;
+
+      // Parse first line (Method Path HTTP/1.1)
+      const firstLineParts = lines[0].split(' ');
+      if (firstLineParts.length >= 2) {
+        updatedMethod = firstLineParts[0];
+        let requestTarget = firstLineParts[1]; // e.g., /path?query or http://example.com/path
+
+        // Parse headers
+        let headerStartIndex = 1;
+        while (headerStartIndex < lines.length && lines[headerStartIndex] !== '') {
+          const headerLine = lines[headerStartIndex];
+          const separatorIndex = headerLine.indexOf(':');
+          if (separatorIndex !== -1) {
+            const name = headerLine.substring(0, separatorIndex).trim();
+            const value = headerLine.substring(separatorIndex + 1).trim();
+            const lowerCaseName = name.toLowerCase();
+
+            if (updatedHeaders[lowerCaseName]) {
+              // If header already exists, convert to array or add to existing array
+              if (Array.isArray(updatedHeaders[lowerCaseName])) {
+                (updatedHeaders[lowerCaseName] as string[]).push(value);
+              } else {
+                updatedHeaders[lowerCaseName] = [updatedHeaders[lowerCaseName] as string, value];
+              }
+            } else {
+              updatedHeaders[lowerCaseName] = value;
+            }
+          }
+          headerStartIndex++;
+        }
+
+        // Determine protocol and host
+        let protocol = originalRequest.url.startsWith('https') ? 'https:' : 'http:';
+        if (requestTarget.startsWith('http://') || requestTarget.startsWith('https://')) {
+          try {
+            const urlObj = new URL(requestTarget);
+            protocol = urlObj.protocol;
+            updatedHost = urlObj.host;
+            updatedPath = urlObj.pathname + urlObj.search;
+            updatedUrl = urlObj.href;
+          } catch (e) {
+            // Malformed URL in request line, fall back to host header
+          }
+        } else if (updatedHeaders.host) {
+          updatedHost = Array.isArray(updatedHeaders.host) ? updatedHeaders.host[0] : updatedHeaders.host;
+          updatedUrl = `${protocol}//${updatedHost}${requestTarget}`;
+          updatedPath = requestTarget;
+        } else {
+          // Fallback to original host and path
+          updatedUrl = `${originalRequest.url.split('?')[0]}${requestTarget}`;
+          updatedPath = requestTarget;
+        }
+      }
+
+      // Skip the empty line after headers
+      let bodyStartIndex = headerStartIndex + 1;
+      if (bodyStartIndex < lines.length) {
+        updatedBody = lines.slice(bodyStartIndex).join('\r\n');
+      }
+
+      return {
+        ...originalRequest,
+        method: updatedMethod,
+        url: updatedUrl,
+        host: updatedHost,
+        path: updatedPath,
+        headers: updatedHeaders,
+        body: updatedBody,
+      };
+    } catch (error) {
+      console.error('Error parsing raw request:', error);
+      // Fallback to original request on parsing error
+      return originalRequest;
+    }
+  };
+
   const formatRequest = (req: InterceptedRequest): string => {
     let formatted = `${req.method} ${req.path} HTTP/1.1\r\n`;
     formatted += `Host: ${req.host}\r\n`;
@@ -230,7 +381,12 @@ export default function InterceptorPage() {
         body: JSON.stringify({
           request: intruderRequest,
           payloads,
-          config: { type: 'race', useSinglePacket: true },
+          config: {
+            type: intruderAttackType,
+            payloadType: intruderPayloadType,
+            useSinglePacket: intruderUseLastByteSync, // Assuming this maps to useSinglePacket
+            useHttp2: intruderUseHttp2,
+          },
         }),
       });
       const result = await res.json();
@@ -267,6 +423,51 @@ export default function InterceptorPage() {
       setGraphqlResult(JSON.stringify(result, null, 2));
     } catch (error) {
       console.error('GraphQL query failed:', error);
+    }
+  };
+
+  const startScannerScan = async () => {
+    setIsScanning(true);
+    try {
+      const res = await fetch('/api/v1/interceptor/scanner/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          targetUrl: scannerTargetUrl,
+          scanType: scannerScanType,
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP error! status: ${res.status}`);
+      }
+      const result = await res.json();
+      const scanId = result.scanId || uuidv4(); // Use backend ID if available, otherwise generate
+      setActiveScans(prev => [...prev, { id: scanId, type: 'scanner', status: 'running', target: scannerTargetUrl }]);
+    } catch (error) {
+      console.error('Failed to start scanner scan:', error);
+    } finally {
+      setIsScanning(false);
+    }
+  };
+
+  const startGraphQLScan = async () => {
+    setIsScanningGraphQL(true);
+    try {
+      const res = await fetch('/api/v1/interceptor/graphql/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: graphqlUrl }),
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP error! status: ${res.status}`);
+      }
+      const result = await res.json();
+      const scanId = result.scanId || uuidv4(); // Use backend ID if available, otherwise generate
+      setActiveScans(prev => [...prev, { id: scanId, type: 'graphql', status: 'running', target: graphqlUrl }]);
+    } catch (error) {
+      console.error('Failed to start GraphQL scan:', error);
+    } finally {
+      setIsScanningGraphQL(false);
     }
   };
 
@@ -404,7 +605,9 @@ export default function InterceptorPage() {
                     className="w-full h-full bg-gray-900 border border-gray-700 rounded-lg p-4 font-mono text-sm resize-none focus:outline-none focus:border-orange-500"
                     value={formatRequest(pendingRequest)}
                     onChange={(e) => {
-                      // Parse and update pending request
+                      if (pendingRequest) {
+                        setPendingRequest(parseRawRequest(e.target.value, pendingRequest));
+                      }
                     }}
                   />
                 </div>
@@ -677,7 +880,11 @@ export default function InterceptorPage() {
                 <div className="p-3 border-b border-gray-800 flex items-center justify-between">
                   <span className="text-sm font-medium">Payloads</span>
                   <div className="flex items-center gap-2">
-                    <select className="px-2 py-1 bg-gray-800 border border-gray-700 rounded text-sm">
+                    <select
+                      value={intruderPayloadType}
+                      onChange={(e) => setIntruderPayloadType(e.target.value)}
+                      className="px-2 py-1 bg-gray-800 border border-gray-700 rounded text-sm"
+                    >
                       <option>Simple list</option>
                       <option>Numbers</option>
                       <option>Bruteforce</option>
@@ -697,7 +904,11 @@ export default function InterceptorPage() {
             <div className="p-4 border-t border-gray-800 bg-gray-900">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
-                  <select className="px-3 py-2 bg-gray-800 border border-gray-700 rounded text-sm">
+                  <select
+                    value={intruderAttackType}
+                    onChange={(e) => setIntruderAttackType(e.target.value as 'race' | 'parallel' | 'sequential' | 'pitchfork' | 'clusterbomb')}
+                    className="px-3 py-2 bg-gray-800 border border-gray-700 rounded text-sm"
+                  >
                     <option value="race">Race Condition (Single Packet)</option>
                     <option value="parallel">Parallel</option>
                     <option value="sequential">Sequential</option>
@@ -705,11 +916,21 @@ export default function InterceptorPage() {
                     <option value="clusterbomb">Cluster Bomb</option>
                   </select>
                   <label className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" className="rounded" defaultChecked />
+                    <input
+                      type="checkbox"
+                      className="rounded"
+                      checked={intruderUseLastByteSync}
+                      onChange={(e) => setIntruderUseLastByteSync(e.target.checked)}
+                    />
                     Use Last-Byte Sync
                   </label>
                   <label className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" className="rounded" />
+                    <input
+                      type="checkbox"
+                      className="rounded"
+                      checked={intruderUseHttp2}
+                      onChange={(e) => setIntruderUseHttp2(e.target.checked)}
+                    />
                     Use HTTP/2
                   </label>
                 </div>
@@ -755,11 +976,21 @@ export default function InterceptorPage() {
                 Introspect
               </button>
               <button
-                onClick={() => {/* Scan for vulns */}}
-                className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 rounded"
+                onClick={startGraphQLScan}
+                disabled={isScanningGraphQL || !graphqlUrl}
+                className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-700 rounded"
               >
-                <Target className="w-4 h-4" />
-                Scan
+                {isScanningGraphQL ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    Scanning...
+                  </>
+                ) : (
+                  <>
+                    <Target className="w-4 h-4" />
+                    Scan
+                  </>
+                )}
               </button>
             </div>
             
@@ -817,6 +1048,65 @@ export default function InterceptorPage() {
           </div>
         )}
 
+        {/* Comparer Tab */}
+        {activeTab === 'comparer' && (
+          <div className="h-[calc(100vh-120px)] flex flex-col p-4">
+            <div className="flex-1 grid grid-cols-2 gap-4 mb-4">
+              <div className="flex flex-col">
+                <label className="block text-sm font-medium mb-2">Request 1</label>
+                <textarea
+                  className="flex-1 bg-gray-900 border border-gray-700 rounded-lg p-3 font-mono text-sm resize-none focus:outline-none focus:border-orange-500"
+                  value={comparerRequest1}
+                  onChange={(e) => setComparerRequest1(e.target.value)}
+                  placeholder="Paste first request here..."
+                />
+              </div>
+              <div className="flex flex-col">
+                <label className="block text-sm font-medium mb-2">Request 2</label>
+                <textarea
+                  className="flex-1 bg-gray-900 border border-gray-700 rounded-lg p-3 font-mono text-sm resize-none focus:outline-none focus:border-orange-500"
+                  value={comparerRequest2}
+                  onChange={(e) => setComparerRequest2(e.target.value)}
+                  placeholder="Paste second request here..."
+                />
+              </div>
+            </div>
+            <div className="flex justify-center">
+              <button
+                onClick={() => console.log('Comparing:', comparerRequest1, comparerRequest2)}
+                className="flex items-center gap-2 px-6 py-2 bg-purple-600 hover:bg-purple-700 rounded font-medium"
+              >
+                <GitCompare className="w-4 h-4" />
+                Compare
+              </button>
+            </div>
+            <div className="mt-4 p-3 border border-gray-700 rounded-lg bg-gray-900 overflow-auto flex-1">
+              <h3 className="text-sm font-medium mb-2">Comparison Result:</h3>
+              <pre className="text-xs text-gray-300">
+                {/* Future comparison logic output */}
+                Paste two requests above and click 'Compare'
+              </pre>
+            </div>
+          </div>
+        )}
+
+        {/* Active Scans Display */}
+        {activeScans.length > 0 && (
+          <div className="p-4 bg-gray-900 border-b border-gray-800">
+            <h3 className="text-lg font-bold mb-2">Active Scans:</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {activeScans.map(scan => (
+                <div key={scan.id} className="bg-gray-800 p-3 rounded-lg shadow-md">
+                  <p className="text-sm font-medium text-orange-400 truncate">ID: {scan.id}</p>
+                  <p className="text-xs text-gray-300">Type: {scan.type.toUpperCase()}</p>
+                  <p className="text-xs text-gray-300">Status: <span className="text-yellow-400">{scan.status.toUpperCase()}</span></p>
+                  <p className="text-xs text-gray-300 truncate">Target: {scan.target}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        
         {/* Scanner Tab */}
         {activeTab === 'scanner' && (
           <div className="h-[calc(100vh-120px)] p-6">
@@ -830,12 +1120,17 @@ export default function InterceptorPage() {
                     <input
                       type="text"
                       placeholder="https://example.com"
+                      value={scannerTargetUrl}
+                      onChange={(e) => setScannerTargetUrl(e.target.value)}
                       className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded focus:outline-none focus:border-orange-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium mb-2">Scan Type</label>
-                    <select className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded focus:outline-none focus:border-orange-500">
+                    <select
+                      value={scannerScanType}
+                      onChange={(e) => setScannerScanType(e.target.value)}
+                      className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded focus:outline-none focus:border-orange-500"
+                    >
                       <option>Full Scan</option>
                       <option>Quick Scan</option>
                       <option>SQL Injection Only</option>
@@ -858,9 +1153,22 @@ export default function InterceptorPage() {
                 </div>
                 
                 <div className="mt-6 flex justify-end">
-                  <button className="flex items-center gap-2 px-6 py-2 bg-orange-600 hover:bg-orange-700 rounded font-medium">
-                    <Target className="w-4 h-4" />
-                    Start Scan
+                  <button
+                    onClick={startScannerScan}
+                    disabled={isScanning || !scannerTargetUrl}
+                    className="flex items-center gap-2 px-6 py-2 bg-orange-600 hover:bg-orange-700 disabled:bg-gray-700 rounded font-medium"
+                  >
+                    {isScanning ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        Scanning...
+                      </>
+                    ) : (
+                      <>
+                        <Target className="w-4 h-4" />
+                        Start Scan
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
@@ -882,13 +1190,18 @@ export default function InterceptorPage() {
                     <label className="block text-sm font-medium mb-2">Listen Port</label>
                     <input
                       type="number"
-                      defaultValue={8080}
+                      value={listenPort}
+                      onChange={(e) => setListenPort(parseInt(e.target.value, 10))}
                       className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded focus:outline-none focus:border-orange-500"
                     />
                   </div>
                   <div>
                     <label className="block text-sm font-medium mb-2">Listen Interface</label>
-                    <select className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded focus:outline-none focus:border-orange-500">
+                    <select
+                      value={listenInterface}
+                      onChange={(e) => setListenInterface(e.target.value)}
+                      className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded focus:outline-none focus:border-orange-500"
+                    >
                       <option>127.0.0.1 (Loopback only)</option>
                       <option>0.0.0.0 (All interfaces)</option>
                     </select>
@@ -897,7 +1210,12 @@ export default function InterceptorPage() {
                 
                 <div className="mt-4">
                   <label className="flex items-center gap-2">
-                    <input type="checkbox" defaultChecked className="rounded" />
+                    <input
+                      type="checkbox"
+                      className="rounded"
+                      checked={enableSslTlsInterception}
+                      onChange={(e) => setEnableSslTlsInterception(e.target.checked)}
+                    />
                     <span className="text-sm">Enable SSL/TLS Interception</span>
                   </label>
                 </div>
@@ -917,7 +1235,12 @@ export default function InterceptorPage() {
               <div className="bg-gray-900 rounded-lg p-6 border border-gray-800">
                 <h3 className="text-lg font-medium mb-4">Upstream Proxy</h3>
                 <label className="flex items-center gap-2 mb-4">
-                  <input type="checkbox" className="rounded" />
+                  <input
+                    type="checkbox"
+                    className="rounded"
+                    checked={useUpstreamProxy}
+                    onChange={(e) => setUseUpstreamProxy(e.target.checked)}
+                  />
                   <span className="text-sm">Use upstream proxy</span>
                 </label>
                 <div className="grid grid-cols-3 gap-4">
@@ -926,7 +1249,10 @@ export default function InterceptorPage() {
                     <input
                       type="text"
                       placeholder="127.0.0.1"
-                      className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded focus:outline-none focus:border-orange-500"
+                      value={upstreamProxyHost}
+                      onChange={(e) => setUpstreamProxyHost(e.target.value)}
+                      disabled={!useUpstreamProxy}
+                      className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded focus:outline-none focus:border-orange-500 disabled:opacity-50 disabled:cursor-not-allowed"
                     />
                   </div>
                   <div>
@@ -934,7 +1260,10 @@ export default function InterceptorPage() {
                     <input
                       type="number"
                       placeholder="8081"
-                      className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded focus:outline-none focus:border-orange-500"
+                      value={upstreamProxyPort}
+                      onChange={(e) => setUpstreamProxyPort(parseInt(e.target.value, 10))}
+                      disabled={!useUpstreamProxy}
+                      className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded focus:outline-none focus:border-orange-500 disabled:opacity-50 disabled:cursor-not-allowed"
                     />
                   </div>
                 </div>
@@ -948,7 +1277,8 @@ export default function InterceptorPage() {
                     <label className="block text-sm font-medium mb-2">Max History Size</label>
                     <input
                       type="number"
-                      defaultValue={10000}
+                      value={maxHistorySize}
+                      onChange={(e) => setMaxHistorySize(parseInt(e.target.value, 10))}
                       className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded focus:outline-none focus:border-orange-500"
                     />
                   </div>
@@ -956,7 +1286,8 @@ export default function InterceptorPage() {
                     <label className="block text-sm font-medium mb-2">Request Timeout (ms)</label>
                     <input
                       type="number"
-                      defaultValue={30000}
+                      value={requestTimeout}
+                      onChange={(e) => setRequestTimeout(parseInt(e.target.value, 10))}
                       className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded focus:outline-none focus:border-orange-500"
                     />
                   </div>

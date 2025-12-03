@@ -1,37 +1,47 @@
-import { BaseAgent } from './base-agent';
-import { exec } from 'child_process';
-import { promisify } from 'util';
+import { BaseAgent } from './base';
+import { BaseJob } from '../../../shared/types';
 import axios from 'axios';
 import Logger from '../utils/logger';
+import { exec } from 'child_process';
+import { promisify } from 'util';
 
 const execAsync = promisify(exec);
 
 interface ParameterConfig {
-  methods?: ('GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH')[];
-  maxParameters?: number;
+  target?: string; // Made optional to handle empty config from job data
   useArjun?: boolean;
   useParamSpider?: boolean;
-  customWordlist?: string;
+  wordlist?: string[];
+  method?: 'GET' | 'POST';
+  methods?: string[];
+  headers?: Record<string, string>;
+  concurrency?: number;
+  maxParameters?: number;
 }
 
 interface ParameterFinding {
   url: string;
   parameter: string;
   method: string;
-  source: 'arjun' | 'paramspider' | 'bruteforce' | 'wayback' | 'js-analysis';
+  source: string;
   reflected: boolean;
-  type?: 'query' | 'body' | 'header' | 'cookie';
-  value?: string;
-  response?: {
-    statusCode: number;
-    lengthDiff: number;
-    timeDiff: number;
-  };
+  type?: 'query' | 'body' | 'header';
+  error?: boolean;
+  status?: number;
+  length?: number;
+  value?: string; // Added
+  response?: any; // Added
 }
 
-export class ParameterDiscoveryAgent extends BaseAgent {
-  name = 'Parameter Discovery Agent';
-  description = 'Discovers hidden parameters using Arjun, ParamSpider, Wayback Machine, and intelligent bruteforce';
+export class ParameterDiscoveryAgent extends BaseAgent<BaseJob> {
+
+
+  constructor() {
+    super('parameter-discovery');
+  }
+
+  public readonly name: string = 'Parameter Discovery Agent';
+  public readonly description: string = 'Discovers hidden parameters in web applications.';
 
   private commonParameters = [
     // Common GET/POST parameters
@@ -86,16 +96,16 @@ export class ParameterDiscoveryAgent extends BaseAgent {
     'ticketId', 'messageId', 'postId', 'commentId', 'fileId',
   ];
 
-  async getSteps(config?: ParameterConfig): Promise<string[]> {
+  protected getSteps(): Array<{ name: string; metadata?: any }> {
     return [
-      '🔍 Running Arjun parameter discovery',
-      '🕷️ Mining parameters from Wayback Machine (ParamSpider)',
-      '📜 Extracting parameters from JavaScript files',
-      '🎯 Bruteforce testing common parameters',
-      '🔎 Testing parameter reflection',
-      '📊 Analyzing response differences',
-      '🤝 Storing parameters for IDOR/injection testing',
-      '🔗 Triggering handoffs to exploitation agents',
+      { name: 'Analyzing URL structure', metadata: {} },
+      { name: 'Extracting parameters from page content', metadata: {} },
+      { name: 'Mining parameters from JavaScript files', metadata: {} },
+      { name: 'Running Arjun for active discovery', metadata: {} },
+      { name: 'Running ParamSpider for passive discovery', metadata: {} },
+      { name: 'Bruteforcing common parameters', metadata: {} },
+      { name: 'Verifying parameter reflection/impact', metadata: {} },
+      { name: 'Consolidating findings', metadata: {} },
     ];
   }
 
@@ -146,14 +156,16 @@ export class ParameterDiscoveryAgent extends BaseAgent {
       );
 
       if (sensitiveParams.length > 0) {
-        await this.triggerHandoff(job, 'sqli', {
+        await this.triggerHandoff('sqli', {
           reason: `Found ${sensitiveParams.length} parameters for injection testing`,
-          findings: sensitiveParams,
+          context: { findings: sensitiveParams },
+          priority: 'high'
         });
 
-        await this.triggerHandoff(job, 'xss', {
+        await this.triggerHandoff('xss', {
           reason: `Found ${sensitiveParams.length} parameters for XSS testing`,
-          findings: sensitiveParams,
+          context: { findings: sensitiveParams },
+          priority: 'high'
         });
       }
 
@@ -419,18 +431,7 @@ export class ParameterDiscoveryAgent extends BaseAgent {
     Logger.info(`[${this.name}] Stored ${findings.length} parameter findings`);
   }
 
-  private async triggerHandoff(job: any, targetAgent: string, context: any): Promise<void> {
-    Logger.info(`[${this.name}] Triggering handoff to ${targetAgent}`);
 
-    if (job.handoff) {
-      await job.handoff(targetAgent, {
-        sourceAgent: this.name,
-        reason: context.reason,
-        findings: context.findings,
-        timestamp: new Date().toISOString(),
-      });
-    }
-  }
 }
 
 export default ParameterDiscoveryAgent;

@@ -25,6 +25,9 @@ export class BruteforceAgent extends BaseAgent<BruteforceJob> {
   constructor() {
     super('bruteforce');
   }
+
+  public readonly name: string = 'Bruteforce Agent';
+  public readonly description: string = 'Performs active DNS subdomain bruteforcing using various tools and wordlists.';
   protected getSteps() {
     return [
       {

@@ -8,7 +8,7 @@ describe('Sandbox Executor', () => {
   describe('Python Execution', () => {
     it('should execute simple Python code', async () => {
       const result = await sandboxExecutor.quickExecute('print("Hello from sandbox")', 'python', {
-        timeout: 10000,
+        timeoutMs: 10000,
       });
 
       expect(result.success).toBe(true);
@@ -19,7 +19,7 @@ describe('Sandbox Executor', () => {
 
     it('should handle Python errors gracefully', async () => {
       const result = await sandboxExecutor.quickExecute('raise Exception("Test error")', 'python', {
-        timeout: 10000,
+        timeoutMs: 10000,
       });
 
       expect(result.success).toBe(false);
@@ -29,7 +29,7 @@ describe('Sandbox Executor', () => {
 
     it('should calculate math in Python', async () => {
       const result = await sandboxExecutor.quickExecute('print(2 + 2)', 'python', {
-        timeout: 10000,
+        timeoutMs: 10000,
       });
 
       expect(result.success).toBe(true);
@@ -40,7 +40,7 @@ describe('Sandbox Executor', () => {
       const result = await sandboxExecutor.quickExecute(
         'import sys; print(sys.stdin.read())',
         'python',
-        { stdin: 'test input', timeout: 10000 }
+        { stdin: 'test input', timeoutMs: 10000 }
       );
 
       expect(result.success).toBe(true);
@@ -51,7 +51,7 @@ describe('Sandbox Executor', () => {
   describe('Node.js Execution', () => {
     it('should execute simple JavaScript code', async () => {
       const result = await sandboxExecutor.quickExecute('console.log("Hello from Node")', 'node', {
-        timeout: 10000,
+        timeoutMs: 10000,
       });
 
       expect(result.success).toBe(true);
@@ -61,7 +61,7 @@ describe('Sandbox Executor', () => {
 
     it('should handle JavaScript errors', async () => {
       const result = await sandboxExecutor.quickExecute('throw new Error("Test error")', 'node', {
-        timeout: 10000,
+        timeoutMs: 10000,
       });
 
       expect(result.success).toBe(false);
@@ -73,7 +73,7 @@ describe('Sandbox Executor', () => {
       const result = await sandboxExecutor.quickExecute(
         'const x = [1,2,3]; const sum = x.reduce((a,b) => a+b); console.log(sum)',
         'node',
-        { timeout: 10000 }
+        { timeoutMs: 10000 }
       );
 
       expect(result.success).toBe(true);
@@ -84,7 +84,7 @@ describe('Sandbox Executor', () => {
   describe('Bash Execution', () => {
     it('should execute bash commands', async () => {
       const result = await sandboxExecutor.quickExecute('echo "Hello from bash"', 'bash', {
-        timeout: 10000,
+        timeoutMs: 10000,
       });
 
       expect(result.success).toBe(true);
@@ -93,7 +93,7 @@ describe('Sandbox Executor', () => {
 
     it('should execute bash pipes', async () => {
       const result = await sandboxExecutor.quickExecute('echo "test" | tr "a-z" "A-Z"', 'bash', {
-        timeout: 10000,
+        timeoutMs: 10000,
       });
 
       expect(result.success).toBe(true);
@@ -106,7 +106,7 @@ describe('Sandbox Executor', () => {
       const result = await sandboxExecutor.quickExecute(
         'import time; time.sleep(10)',
         'python',
-        { timeout: 2000 } // 2 second timeout
+        { timeoutMs: 2000 } // 2 second timeout
       );
 
       expect(result.success).toBe(false);
@@ -118,7 +118,7 @@ describe('Sandbox Executor', () => {
       const result = await sandboxExecutor.quickExecute(
         'for i in range(1000000): x = i * 2',
         'python',
-        { timeout: 10000 }
+        { timeoutMs: 10000 }
       );
 
       expect(result.resources.cpuPercent).toBeGreaterThan(0);
@@ -126,7 +126,7 @@ describe('Sandbox Executor', () => {
 
     it('should track memory usage', async () => {
       const result = await sandboxExecutor.quickExecute('x = list(range(100000))', 'python', {
-        timeout: 10000,
+        timeoutMs: 10000,
       });
 
       expect(result.resources.memoryUsedMB).toBeGreaterThan(0);
@@ -138,7 +138,7 @@ describe('Sandbox Executor', () => {
       const result = await sandboxExecutor.quickExecute(
         'import os; os.system("rm -rf /")',
         'python',
-        { timeout: 10000 }
+        { timeoutMs: 10000 }
       );
 
       // Should either block or fail in sandbox
@@ -146,8 +146,7 @@ describe('Sandbox Executor', () => {
     }, 30000);
 
     it('should block dangerous bash commands', async () => {
-      const result = await sandboxExecutor.quickExecute('rm -rf /', 'bash', { timeout: 10000 });
-
+                const result = await sandboxExecutor.quickExecute('rm -rf /', 'bash', { timeoutMs: 10000 });
       // Validation should catch this
       expect(result.success).toBe(false);
       expect(result.error || result.stderr).toBeDefined();
@@ -187,9 +186,9 @@ describe('Sandbox Executor', () => {
   describe('Multi-execution Support', () => {
     it('should handle multiple concurrent executions', async () => {
       const executions = [
-        sandboxExecutor.quickExecute('print(1)', 'python', { timeout: 10000 }),
-        sandboxExecutor.quickExecute('console.log(2)', 'node', { timeout: 10000 }),
-        sandboxExecutor.quickExecute('echo 3', 'bash', { timeout: 10000 }),
+        sandboxExecutor.quickExecute('print(1)', 'python', { timeoutMs: 10000 }),
+        sandboxExecutor.quickExecute('console.log(2)', 'node', { timeoutMs: 10000 }),
+        sandboxExecutor.quickExecute('echo 3', 'bash', { timeoutMs: 10000 }),
       ];
 
       const results = await Promise.all(executions);
@@ -202,13 +201,13 @@ describe('Sandbox Executor', () => {
       const result1 = await sandboxExecutor.quickExecute(
         'import os; os.environ["TEST_VAR"] = "value1"; print(os.environ.get("TEST_VAR"))',
         'python',
-        { timeout: 10000 }
+        { timeoutMs: 10000 }
       );
 
       const result2 = await sandboxExecutor.quickExecute(
         'import os; print(os.environ.get("TEST_VAR", "not_set"))',
         'python',
-        { timeout: 10000 }
+        { timeoutMs: 10000 }
       );
 
       expect(result1.stdout).toContain('value1');
@@ -220,7 +219,7 @@ describe('Sandbox Executor', () => {
     it('should cleanup after execution', async () => {
       const statsBefore = sandboxExecutor.getStats();
 
-      await sandboxExecutor.quickExecute('print("test")', 'python', { timeout: 10000 });
+      await sandboxExecutor.quickExecute('print("test")', 'python', { timeoutMs: 10000 });
 
       // Give time for cleanup
       await new Promise((resolve) => setTimeout(resolve, 2000));

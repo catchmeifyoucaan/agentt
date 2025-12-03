@@ -626,6 +626,7 @@ class AAOEngine {
       metadata: {
         aaoPhase: phase.id,
         resourceAllocation: agentExec.resourceAllocation,
+        requestedBy: 'aao-engine',
       },
       createdAt: new Date(),
     }));

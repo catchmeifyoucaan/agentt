@@ -12,11 +12,11 @@
 
 import { Job } from 'bullmq';
 import { BaseAgent } from './base';
+import { BaseJob } from '../../../shared/types';
 import logger from '../utils/logger';
 import database from '../services/database';
 
-interface CSVInjectionJob {
-  programId: string;
+interface CSVInjectionJob extends BaseJob {
   scanId: string;
   urls: string[];
   options?: {
@@ -116,8 +116,11 @@ const INPUT_FIELDS = [
 
 export class CSVInjectionAgent extends BaseAgent<CSVInjectionJob> {
   constructor() {
-    super('csvinjection');
+    super('csv-injection');
   }
+
+  public readonly name: string = 'CSV Injection Agent';
+  public readonly description: string = 'CSV Injection agent for security analysis.';
 
   protected getSteps() {
     return [

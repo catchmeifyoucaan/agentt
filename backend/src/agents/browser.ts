@@ -58,6 +58,9 @@ export class BrowserAgent extends BaseAgent<BrowserTestJob> {
     super('confirm');
   }
 
+  public readonly name: string = 'Browser Agent';
+  public readonly description: string = 'Automates browser actions to test for client-side vulnerabilities and generate proof-of-concepts.';
+
   getSteps(): { name: string; metadata?: any }[] {
     return [
       { name: 'Initialize headless browser with Playwright' },

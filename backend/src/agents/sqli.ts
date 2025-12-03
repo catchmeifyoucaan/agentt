@@ -68,6 +68,9 @@ export class SqliAgent extends BaseAgent<SqliJob> {
   constructor() {
     super('sqli' as any);
   }
+
+  public readonly name: string = 'Sqli Agent';
+  public readonly description: string = 'Detects SQL Injection vulnerabilities.';
   protected getSteps() {
     return [
       {

@@ -60,6 +60,9 @@ export class IDORAgent extends BaseAgent<IDORJob> {
     super('idor');
   }
 
+  public readonly name: string = 'IDOR Agent';
+  public readonly description: string = 'IDOR agent for security analysis.';
+
   protected getSteps() {
     return [
       { name: 'Analyze ID format and type' },

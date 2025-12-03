@@ -50,6 +50,9 @@ export class BusinessLogicAgent extends BaseAgent<BusinessLogicJob> {
     super('business-logic');
   }
 
+  public readonly name: string = 'Business Logic Flaw Agent';
+  public readonly description: string = 'Detects business logic vulnerabilities such as payment manipulation, race conditions, and 2FA bypasses.';
+
   protected getSteps() {
     return [
       { name: 'Discover application workflows' },

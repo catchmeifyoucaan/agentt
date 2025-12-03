@@ -12,11 +12,11 @@
 
 import { Job } from 'bullmq';
 import { BaseAgent } from './base';
+import { BaseJob } from '../../../shared/types';
 import logger from '../utils/logger';
 import database from '../services/database';
 
-interface CommandInjectionJob {
-  programId: string;
+interface CommandInjectionJob extends BaseJob {
   scanId: string;
   urls: string[];
   options?: {
@@ -133,8 +133,11 @@ const CMD_PAYLOADS = {
 
 export class CommandInjectionAgent extends BaseAgent<CommandInjectionJob> {
   constructor() {
-    super('commandinjection');
+    super('command-injection');
   }
+
+  public readonly name: string = 'Command Injection Agent';
+  public readonly description: string = 'Detects Command Injection vulnerabilities.';
 
   protected getSteps() {
     return [

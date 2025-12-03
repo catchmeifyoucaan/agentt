@@ -1,30 +1,47 @@
-import { BaseAgent } from './base-agent';
-import { exec } from 'child_process';
-import { promisify } from 'util';
-import * as fs from 'fs/promises';
-import * as path from 'path';
+import { BaseAgent } from './base';
+import { BaseJob } from '../../../shared/types';
 import axios from 'axios';
 import Logger from '../utils/logger';
+import * as fs from 'fs/promises';
+import * as path from 'path';
+import { exec } from 'child_process';
+import { promisify } from 'util';
 
 const execAsync = promisify(exec);
 
 interface FuzzConfig {
-  mode?: 'directory' | 'subdomain' | 'vhost' | 'parameter' | 'all';
-  threads?: number;
+  target?: string;
+  mode?: 'all' | 'directory' | 'subdomain' | 'vhost' | 'parameter';
   wordlistSize?: 'small' | 'medium' | 'large' | 'intelligent';
-  depth?: number;
+  intelligentMutation?: boolean;
+  threads?: number;
   extensions?: string[];
   filterStatusCodes?: number[];
-  intelligentMutation?: boolean;
+  parameters?: string[];
+  headers?: Record<string, string>;
+  cookies?: Record<string, string>;
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  data?: any;
+  fuzzType?: 'sqli' | 'xss' | 'cmd' | 'lfi' | 'ssrf' | 'all';
+}
+
+interface FuzzFinding {
+  url: string;
+  parameter: string;
+  payload: string;
+  vulnerability: string;
+  severity: 'critical' | 'high' | 'medium' | 'low';
+  evidence: string;
+  timestamp: string;
 }
 
 interface TargetFingerprint {
-  cms?: string;
-  framework?: string;
-  language?: string;
-  server?: string;
   technologies: string[];
   customPaths: string[];
+  server?: string;
+  cms?: string;
+  language?: string;
+  framework?: string;
 }
 
 interface FuzzResult {
@@ -37,9 +54,15 @@ interface FuzzResult {
   contentType?: string;
 }
 
-export class IntelligentFuzzAgent extends BaseAgent {
-  name = 'Intelligent Fuzz Agent';
-  description = 'Context-aware web fuzzing with intelligent wordlist generation, target fingerprinting, and ffuf integration';
+export class IntelligentFuzzAgent extends BaseAgent<BaseJob> {
+
+
+  constructor() {
+    super('intelligent-fuzz');
+  }
+
+  public readonly name: string = 'Intelligent Fuzz Agent';
+  public readonly description: string = 'Intelligently fuzzes applications for vulnerabilities.';
 
   private seclistsPath = '/usr/share/seclists'; // Default SecLists path
   private tempDir = '/tmp/agenthunt-fuzz';
@@ -126,18 +149,18 @@ export class IntelligentFuzzAgent extends BaseAgent {
     'Archive': ['zip', 'tar', 'gz', 'bz2', '7z', 'rar']
   };
 
-  async getSteps(config?: FuzzConfig): Promise<string[]> {
+  protected getSteps(): Array<{ name: string; metadata?: any }> {
     return [
-      '🔍 Fingerprinting target (CMS, framework, language, server)',
-      '📝 Generating intelligent wordlists based on detected technologies',
-      '🎯 Mutating wordlists with millions of variations',
-      '📚 Loading SecLists base wordlists',
-      '⚡ Running ffuf with optimized settings',
-      '🔎 Directory fuzzing with context-aware paths',
-      '🌐 Subdomain/vhost enumeration (if enabled)',
-      '🔧 Parameter fuzzing (if enabled)',
-      '🧹 Filtering false positives and noise',
-      '🤝 Triggering handoff to relevant agents',
+      { name: 'Fingerprinting target (CMS, framework, language, server)', metadata: {} },
+      { name: 'Generating intelligent wordlists based on detected technologies', metadata: {} },
+      { name: 'Mutating wordlists with millions of variations', metadata: {} },
+      { name: 'Loading SecLists base wordlists', metadata: {} },
+      { name: 'Running ffuf with optimized settings', metadata: {} },
+      { name: 'Directory fuzzing with context-aware paths', metadata: {} },
+      { name: 'Subdomain/vhost enumeration (if enabled)', metadata: {} },
+      { name: 'Parameter fuzzing (if enabled)', metadata: {} },
+      { name: 'Filtering false positives and noise', metadata: {} },
+      { name: 'Triggering handoff to relevant agents', metadata: {} },
     ];
   }
 
@@ -198,9 +221,10 @@ export class IntelligentFuzzAgent extends BaseAgent {
       );
 
       if (criticalPaths.length > 0) {
-        await this.triggerHandoff(job, 'scanner', {
+        await this.triggerHandoff('scanner', {
           reason: `Found ${criticalPaths.length} interesting paths via intelligent fuzzing`,
-          findings: criticalPaths,
+          context: { findings: criticalPaths },
+          priority: 'high'
         });
       }
 
@@ -619,17 +643,7 @@ export class IntelligentFuzzAgent extends BaseAgent {
     Logger.info(`[${this.name}] Stored ${findings.length} findings`);
   }
 
-  private async triggerHandoff(job: any, targetAgent: string, context: any): Promise<void> {
-    Logger.info(`[${this.name}] Triggering handoff to ${targetAgent}`);
-    if (job.handoff) {
-      await job.handoff(targetAgent, {
-        sourceAgent: this.name,
-        reason: context.reason,
-        findings: context.findings,
-        timestamp: new Date().toISOString(),
-      });
-    }
-  }
+
 
   private async cleanup(): Promise<void> {
     try {

@@ -1,4 +1,4 @@
-import aiProvider from './src/services/ai-provider';
+import { aiProvider } from './src/services/ai-provider';
 
 async function testAI() {
   console.log('Testing AI provider...');

@@ -94,6 +94,7 @@ interface Config {
     jwtExpiresIn: string;
     rateLimitWindowMs: number;
     rateLimitMaxRequests: number;
+    credentialEncryptionKey: string; // Add this line
   };
 
   worker: {
@@ -263,6 +264,7 @@ const config: Config = {
     jwtExpiresIn: process.env.JWT_EXPIRES_IN || '24h',
     rateLimitWindowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '900000', 10),
     rateLimitMaxRequests: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '100', 10),
+    credentialEncryptionKey: process.env.CREDENTIAL_ENCRYPTION_KEY || 'default-key-change-in-production',
   },
 
   worker: {
@@ -392,6 +394,37 @@ const config: Config = {
       ]),
     },
   },
-};
+  };
+}
+
+// Perform a startup check for critical production configurations
+function validateProductionConfig() {
+  if (config.env === 'production') {
+    let hasCriticalIssues = false;
+
+    if (config.security.jwtSecret === 'change-me-in-production') {
+      console.error(
+        'CRITICAL SECURITY ERROR: Default JWT_SECRET detected in production. Please set a strong, unique JWT_SECRET environment variable.'
+      );
+      hasCriticalIssues = true;
+    }
+
+    if (!process.env.CREDENTIAL_ENCRYPTION_KEY || process.env.CREDENTIAL_ENCRYPTION_KEY === 'default-key-change-in-production') {
+      console.error(
+        'CRITICAL SECURITY ERROR: Default or unset CREDENTIAL_ENCRYPTION_KEY detected in production. Please set a strong, unique CREDENTIAL_ENCRYPTION_KEY environment variable.'
+      );
+      hasCriticalIssues = true;
+    }
+
+    if (hasCriticalIssues) {
+      console.error('Application cannot start in production mode due to critical security misconfigurations.');
+      process.exit(1); // Exit the process to prevent insecure startup
+    } else {
+      console.log('Production configuration validated: Critical security settings are properly configured.');
+    }
+  }
+}
+
+validateProductionConfig();
 
 export default config;

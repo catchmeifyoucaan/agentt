@@ -12,34 +12,34 @@ import { v4 as uuidv4 } from 'uuid';
 import axios from 'axios';
 
 export interface TemplateInjectionJob extends BaseJob {
-  programId: string;
   urls: string[];
   options: {
     testSSTI?: boolean;
     testCSTI?: boolean;
     templates?: ('jinja2' | 'twig' | 'freemarker' | 'velocity' | 'smarty' | 'thymeleaf' | 'pebble')[];
-    polyglot?: boolean;
     sandboxEscape?: boolean;
-    customPayloads?: string[];
-    timeout?: number;
   };
+  swarmId?: string;
+  enableSharedMemory?: boolean;
+}
+
+export interface Vulnerability {
+  url: string;
+  parameter: string;
+  type: 'ssti' | 'csti';
+  template: string;
+  severity: 'critical' | 'high' | 'medium';
+  confidence: number;
+  evidence: string;
+  payload: string;
+  exploitPayload?: string;
+  sandboxBypass?: string;
+  impact: string;
+  remediation: string;
 }
 
 export interface TemplateInjectionResult {
-  vulnerabilities: Array<{
-    url: string;
-    parameter: string;
-    type: 'ssti' | 'csti';
-    template: string;
-    severity: 'critical' | 'high' | 'medium';
-    confidence: number;
-    evidence: string;
-    payload: string;
-    exploitPayload?: string;
-    sandboxBypass?: string;
-    impact: string;
-    remediation: string;
-  }>;
+  vulnerabilities: Vulnerability[];
   testedUrls: number;
   testedParameters: number;
   executionTime: number;
@@ -71,6 +71,9 @@ export class TemplateInjectionAgent extends BaseAgent<TemplateInjectionJob> {
   constructor() {
     super('templateinjection' as any);
   }
+
+  public readonly name: string = 'Template Injection Agent';
+  public readonly description: string = 'Detects Server-Side Template Injection (SSTI) vulnerabilities.';
 
   protected getSteps() {
     return [
@@ -187,7 +190,7 @@ export class TemplateInjectionAgent extends BaseAgent<TemplateInjectionJob> {
         });
       }
 
-      // Step 6: Generate RCE PoCs
+      // Step 6: Generate RCE proof-of-concepts
       await this.updateStepStatus(job.id, 5, 'running');
       await this.generateRCEPoCs(result.vulnerabilities, programId, job.id);
       await this.updateStepStatus(job.id, 5, 'completed', {
@@ -204,7 +207,7 @@ export class TemplateInjectionAgent extends BaseAgent<TemplateInjectionJob> {
       });
 
       // Three-agent integration
-      const { swarmId, enableSharedMemory } = job.data as any;
+      const { swarmId, enableSharedMemory } = job.data;
       if (swarmId && enableSharedMemory && result.vulnerabilities.length > 0) {
         await this.shareWithSwarm(swarmId, result.vulnerabilities, job.id);
       }
@@ -217,7 +220,7 @@ export class TemplateInjectionAgent extends BaseAgent<TemplateInjectionJob> {
         programId,
         'templateinjection',
         'complete',
-        'success',
+        'info',
         `Found ${result.vulnerabilities.length} template injection vulnerabilities in ${result.executionTime}ms`
       );
 
@@ -300,8 +303,8 @@ export class TemplateInjectionAgent extends BaseAgent<TemplateInjectionJob> {
     injectionPoints: Array<{ url: string; parameter: string; method: string }>,
     programId: string,
     jobId: string
-  ): Promise<TemplateInjectionResult['vulnerabilities']> {
-    const vulnerabilities: TemplateInjectionResult['vulnerabilities'] = [];
+  ): Promise<Vulnerability[]> {
+    const vulnerabilities: Vulnerability[] = [];
 
     // Comprehensive payload set covering all major template engines
     const mathPayloads = [
@@ -413,7 +416,7 @@ export class TemplateInjectionAgent extends BaseAgent<TemplateInjectionJob> {
    * Fingerprint exact template engine
    */
   private async fingerprintTemplateEngine(
-    vuln: TemplateInjectionResult['vulnerabilities'][0],
+    vuln: Vulnerability,
     programId: string,
     jobId: string
   ): Promise<string> {
@@ -449,12 +452,12 @@ export class TemplateInjectionAgent extends BaseAgent<TemplateInjectionJob> {
    * Test template-specific exploits
    */
   private async testTemplateSpecificExploits(
-    vulnerabilities: TemplateInjectionResult['vulnerabilities'][],
+    vulnerabilities: Vulnerability[],
     programId: string,
     jobId: string,
     options: TemplateInjectionJob['options']
-  ): Promise<TemplateInjectionResult['vulnerabilities']> {
-    const exploited: TemplateInjectionResult['vulnerabilities'][] = [];
+  ): Promise<Vulnerability[]> {
+    const exploited: Vulnerability[] = [];
 
     for (const vuln of vulnerabilities) {
       const exploitPayloads = this.getTemplateExploitPayloads(vuln.template);
@@ -484,7 +487,7 @@ export class TemplateInjectionAgent extends BaseAgent<TemplateInjectionJob> {
   /**
    * Get template-specific exploit payloads
    */
-  private getTemplateExploitPayloads(template: string): Array<{
+  private getTemplateExploitPayloads(template: string): Array<{ 
     payload: string;
     description: string;
     verifyFn: (response: string) => boolean;
@@ -528,7 +531,7 @@ export class TemplateInjectionAgent extends BaseAgent<TemplateInjectionJob> {
    * Attempt sandbox escape
    */
   private async attemptSandboxEscape(
-    vulnerabilities: TemplateInjectionResult['vulnerabilities'][],
+    vulnerabilities: Vulnerability[],
     programId: string,
     jobId: string
   ) {
@@ -562,7 +565,7 @@ export class TemplateInjectionAgent extends BaseAgent<TemplateInjectionJob> {
    * Generate RCE proof-of-concepts
    */
   private async generateRCEPoCs(
-    vulnerabilities: TemplateInjectionResult['vulnerabilities'][],
+    vulnerabilities: Vulnerability[],
     programId: string,
     jobId: string
   ) {
@@ -592,7 +595,7 @@ export class TemplateInjectionAgent extends BaseAgent<TemplateInjectionJob> {
    * Store findings in database
    */
   private async storeFindingsInDatabase(
-    vulnerabilities: TemplateInjectionResult['vulnerabilities'][],
+    vulnerabilities: Vulnerability[],
     programId: string,
     jobId: string
   ) {
@@ -637,7 +640,7 @@ export class TemplateInjectionAgent extends BaseAgent<TemplateInjectionJob> {
    */
   private async shareWithSwarm(
     swarmId: string,
-    vulnerabilities: TemplateInjectionResult['vulnerabilities'][],
+    vulnerabilities: Vulnerability[],
     jobId: string
   ) {
     try {

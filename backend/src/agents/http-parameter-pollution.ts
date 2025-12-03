@@ -12,11 +12,11 @@
 
 import { Job } from 'bullmq';
 import { BaseAgent } from './base';
+import { BaseJob } from '../../../shared/types';
 import logger from '../utils/logger';
 import database from '../services/database';
 
-interface HPPJob {
-  programId: string;
+interface HPPJob extends BaseJob {
   scanId: string;
   urls: string[];
   options?: {
@@ -95,8 +95,11 @@ const HPP_PAYLOADS = {
 
 export class HTTPParameterPollutionAgent extends BaseAgent<HPPJob> {
   constructor() {
-    super('hpp');
+    super('http-parameter-pollution');
   }
+
+  public readonly name: string = 'HTTP Parameter Pollution Agent';
+  public readonly description: string = 'HTTP Parameter Pollution agent for security analysis.';
 
   protected getSteps() {
     return [

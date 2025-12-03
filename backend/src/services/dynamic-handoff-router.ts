@@ -505,6 +505,7 @@ Only return agents that are highly relevant. Max 3 agents.`;
           signalType: signal.signalType,
         },
         metadata: {
+          requestedBy: 'dynamic-handoff-router',
           handoffId,
           sourceJobId: signal.jobId,
           routingReason: reason,

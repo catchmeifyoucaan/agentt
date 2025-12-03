@@ -219,7 +219,7 @@ deliverable,Nuclei templates for findings,,,`;
       expect(result.deliverables.length).toBeGreaterThan(0);
 
       // Confidence should be high for well-structured CSV
-      expect(result.confidence).toBeGreaterThan(0.7);
+      expect(result.metadata.confidence).toBeGreaterThan(0.7);
     });
   });
 });

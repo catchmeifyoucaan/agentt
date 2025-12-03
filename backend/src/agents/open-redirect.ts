@@ -13,11 +13,11 @@
 
 import { Job } from 'bullmq';
 import { BaseAgent } from './base';
+import { BaseJob } from '../../../shared/types';
 import logger from '../utils/logger';
 import database from '../services/database';
 
-interface OpenRedirectJob {
-  programId: string;
+interface OpenRedirectJob extends BaseJob {
   scanId: string;
   urls: string[];
   options?: {
@@ -110,6 +110,9 @@ export class OpenRedirectAgent extends BaseAgent<OpenRedirectJob> {
   constructor() {
     super('open-redirect');
   }
+
+  public readonly name: string = 'Open Redirect Agent';
+  public readonly description: string = 'Detects Open Redirect vulnerabilities.';
 
   protected getSteps() {
     return [

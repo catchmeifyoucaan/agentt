@@ -23,6 +23,9 @@ export class SSRFAgent extends BaseAgent<SSRFDetectionJob> {
     super('ssrf' as any); // AgentType might not include ssrf yet
   }
 
+  public readonly name: string = 'SSRF Agent';
+  public readonly description: string = 'Detects Server-Side Request Forgery vulnerabilities.';
+
   getSteps(): { name: string; metadata?: any }[] {
     return [
       { name: 'Generate SSRF payloads for various attack vectors' },

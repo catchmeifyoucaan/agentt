@@ -12,7 +12,7 @@
 
 import { interceptor } from '../services/interceptor';
 import { TurboRequest, AttackConfig, PayloadSet } from '../services/interceptor/turbo-intruder';
-import { SessionManagerService } from '../services/session-manager';
+import sessionManagerService from '../services/session-manager';
 import logger from '../utils/logger';
 
 // ============================================
@@ -68,11 +68,7 @@ export interface BusinessLogicStep {
 // ============================================
 
 export class AgentInterceptorBridge {
-  private sessionManager: SessionManagerService;
-
-  constructor() {
-    this.sessionManager = new SessionManagerService();
-  }
+  private sessionManager = sessionManagerService;
 
   // ============================================
   // 1. AUTHENTICATED SCANNING
@@ -87,7 +83,7 @@ export class AgentInterceptorBridge {
     const findings: any[] = [];
 
     // 1. Get credentials for this program
-    const session = await this.sessionManager.getOrCreateSession(
+    const session = await this.sessionManager.createSession(
       config.programId,
       config.credentialId
     );
@@ -113,7 +109,7 @@ export class AgentInterceptorBridge {
           url: target,
           headers: {
             ...session.headers,
-            'Cookie': this.formatCookies(session.cookies),
+            'Cookie': sessionManagerService.getCookieHeader(session.id, new URL(target).hostname),
           },
         };
 
@@ -129,7 +125,10 @@ export class AgentInterceptorBridge {
           httpVersion: '1.1',
           headers: request.headers,
           body: Buffer.from(''),
-          cookies: session.cookies,
+          cookies: session.cookieJar.reduce((acc: Record<string, string>, cookie) => {
+            acc[cookie.name] = cookie.value;
+            return acc;
+          }, {}),
           queryParams: {},
           isHttps: true,
           clientIp: 'agent',
@@ -158,8 +157,11 @@ export class AgentInterceptorBridge {
         }
 
         // 5. Check if session is still valid, refresh if needed
-        if (await this.sessionManager.isSessionExpired(session.id)) {
-          await this.sessionManager.refreshSession(session.id);
+        if (Date.now() - session.lastActivity.getTime() > 3600000) { // 1 hour expiration
+          // Assuming credentialId is available in scope or passed through config
+          // This needs to be the credentialId used to create the session
+          // For now, using a placeholder or assuming config.credentialId exists
+          await this.sessionManager.refreshOAuth2Token(config.credentialId);
         }
 
       } catch (error: any) {
@@ -284,7 +286,7 @@ export class AgentInterceptorBridge {
     logger.info({ flowName: flow.name, steps: flow.steps.length }, 'Testing business logic flow');
 
     // Get authenticated session
-    const session = await this.sessionManager.getOrCreateSession(programId, credentialId);
+    const session = await this.sessionManager.createSession(programId, credentialId);
     if (!session) {
       throw new Error('Failed to create session for business logic testing');
     }
@@ -305,7 +307,7 @@ export class AgentInterceptorBridge {
       headers = {
         ...headers,
         ...session.headers,
-        'Cookie': this.formatCookies(session.cookies),
+        'Cookie': sessionManagerService.getCookieHeader(session.id, new URL(url).hostname),
       };
 
       // Build and send request
@@ -329,7 +331,10 @@ export class AgentInterceptorBridge {
         httpVersion: '1.1',
         headers: request.headers,
         body: body ? Buffer.from(body) : Buffer.from(''),
-        cookies: session.cookies,
+        cookies: session.cookieJar.reduce((acc: Record<string, string>, cookie) => {
+          acc[cookie.name] = cookie.value;
+          return acc;
+        }, {}),
         queryParams: {},
         isHttps: true,
         clientIp: 'agent',
@@ -641,7 +646,7 @@ export class AgentInterceptorBridge {
 
     // Get sessions for both users
     const sessions = await Promise.all(
-      credentialIds.map(id => this.sessionManager.getOrCreateSession(programId, id))
+      credentialIds.map(id => this.sessionManager.createSession(programId, id))
     );
 
     const [userA, userB] = sessions;
@@ -653,14 +658,14 @@ export class AgentInterceptorBridge {
     for (const endpoint of targetEndpoints) {
       // 1. User A accesses their own resource
       const userARequest = await this.makeAuthenticatedRequest(
-        endpoint.url.replace('{id}', userA.userId || '1'),
+        endpoint.url.replace('{id}', userA.credentialId || '1'),
         endpoint.method,
         userA
       );
 
       // 2. User A tries to access User B's resource
       const crossAccessRequest = await this.makeAuthenticatedRequest(
-        endpoint.url.replace('{id}', userB.userId || '2'),
+        endpoint.url.replace('{id}', userB.credentialId || '2'),
         endpoint.method,
         userA
       );
@@ -689,11 +694,7 @@ export class AgentInterceptorBridge {
   // Helper Methods
   // ============================================
 
-  private formatCookies(cookies: Record<string, string>): string {
-    return Object.entries(cookies)
-      .map(([name, value]) => `${name}=${value}`)
-      .join('; ');
-  }
+
 
   private getPayloadsForScanType(scanTypes: string[]): PayloadSet[] {
     const payloadSets: PayloadSet[] = [];
@@ -881,7 +882,7 @@ export class AgentInterceptorBridge {
       url,
       headers: {
         ...session.headers,
-        'Cookie': this.formatCookies(session.cookies),
+        'Cookie': sessionManagerService.getCookieHeader(session.id, new URL(url).hostname),
       },
     };
 

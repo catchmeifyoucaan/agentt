@@ -105,6 +105,12 @@ export const settingsApi = {
   getStatus: () => api.get('/settings/status'),
 };
 
+// Agent Settings API
+export const agentSettingsApi = {
+  get: (agentType: string) => api.get(`/settings/agents/${agentType}`),
+  update: (agentType: string, settings: any) => api.put(`/settings/agents/${agentType}`, { settings }),
+};
+
 // Health check
 export const healthApi = {
   check: () => axios.get(`${API_URL}/health`),

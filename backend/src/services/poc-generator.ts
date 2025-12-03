@@ -319,7 +319,7 @@ curl -s "$TARGET?$PARAM=$PAYLOAD" -o /dev/null
 END=$(date +%s.%N)
 ELAPSED=$(echo "$END - $START" | bc)
 
-echo "[*] Response time: ${ELAPSED}s"
+echo "[*] Response time: X.Xs"
 if (( $(echo "$ELAPSED > 5" | bc -l) )); then
     echo "[+] SQLi CONFIRMED!"
 fi

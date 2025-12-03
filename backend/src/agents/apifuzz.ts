@@ -12,6 +12,9 @@ import logger from '../utils/logger';
  * Fuzzes REST/GraphQL APIs for vulnerabilities
  */
 export class ApiFuzzAgent extends BaseAgent<any> {
+  public readonly name: string = 'API Fuzzing Agent';
+  public readonly description: string = 'Fuzzes REST/GraphQL APIs for vulnerabilities.';
+
   private enhanced = new EnhancedAgentCapabilities();
   constructor() {
     super('scanner');

@@ -70,6 +70,9 @@ export class CORSAgent extends BaseAgent<CORSJob> {
     super('cors' as any);
   }
 
+  public readonly name: string = 'CORS Agent';
+  public readonly description: string = 'CORS agent for security analysis.';
+
   protected getSteps() {
     return [
       { name: 'Identify CORS-enabled endpoints', metadata: { phase: 'discovery' } },
@@ -192,7 +195,7 @@ export class CORSAgent extends BaseAgent<CORSJob> {
         programId,
         'cors',
         'complete',
-        'success',
+        'info',
         `Found ${result.vulnerabilities.length} CORS vulnerabilities in ${result.executionTime}ms`
       );
 

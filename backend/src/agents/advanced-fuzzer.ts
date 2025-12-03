@@ -102,6 +102,9 @@ const RESPONSE_PATTERNS = [
 ];
 
 export class AdvancedFuzzerAgent extends BaseAgent<AdvancedFuzzerJob> {
+  public readonly name: string = 'Advanced Fuzzer Agent';
+  public readonly description: string = 'Intelligent directory/parameter/API fuzzing with ffuf';
+
   constructor() {
     super('advanced-fuzzer');
   }

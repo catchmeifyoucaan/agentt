@@ -64,6 +64,35 @@ class RedisClient {
     return existed ? 1 : 0;
   }
 
+  async llen(key: string): Promise<number> {
+    const list = this.cache.get(key);
+    return Array.isArray(list) ? list.length : 0;
+  }
+
+  async setex(key: string, seconds: number, value: any): Promise<void> {
+    return this.set(key, value, 'EX', seconds);
+  }
+
+  async lpush(key: string, value: string): Promise<number> {
+    let list = this.cache.get(key);
+    if (!Array.isArray(list)) {
+      list = [];
+      this.cache.set(key, list);
+    }
+    list.unshift(value);
+    return list.length;
+  }
+
+  async ltrim(key: string, start: number, stop: number): Promise<void> {
+    const list = this.cache.get(key);
+    if (Array.isArray(list)) {
+      // stop is inclusive in Redis, but slice end is exclusive
+      // Handle negative indices if needed, but simple implementation for now
+      // stop + 1 because slice end is exclusive
+      this.cache.set(key, list.slice(start, stop === -1 ? undefined : stop + 1));
+    }
+  }
+
   async quit(): Promise<void> {
     this.subscribers.clear();
     this.cache.clear();

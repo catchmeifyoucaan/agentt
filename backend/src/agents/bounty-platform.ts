@@ -69,6 +69,9 @@ export class BountyPlatformAgent extends BaseAgent<BountyPlatformJob> {
     super('bounty-platform');
   }
 
+  public readonly name: string = 'Bounty Platform Agent';
+  public readonly description: string = 'Automates reporting and tracking of vulnerabilities on various bounty platforms.';
+
   protected getSteps() {
     return [
       { name: 'Load finding and report' },
@@ -413,7 +416,7 @@ export class BountyPlatformAgent extends BaseAgent<BountyPlatformJob> {
       });
 
       if (response.ok) {
-        const data = await response.json();
+        const data: any = await response.json();
         return {
           success: true,
           submissionId: data.id || data.data?.id,
@@ -461,7 +464,7 @@ export class BountyPlatformAgent extends BaseAgent<BountyPlatformJob> {
       });
 
       if (response.ok) {
-        const data = await response.json();
+        const data: any = await response.json();
         return {
           status: data.state || data.status || 'unknown',
           bounty: data.bounty_amount || data.reward,
@@ -496,7 +499,7 @@ export class BountyPlatformAgent extends BaseAgent<BountyPlatformJob> {
       });
 
       if (response.ok) {
-        const data = await response.json();
+        const data: any = await response.json();
         return data.payments || data.data || [];
       }
       return [];

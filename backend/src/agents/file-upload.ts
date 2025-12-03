@@ -13,11 +13,11 @@
 
 import { Job } from 'bullmq';
 import { BaseAgent } from './base';
+import { BaseJob } from '../../../shared/types';
 import logger from '../utils/logger';
 import database from '../services/database';
 
-interface FileUploadJob {
-  programId: string;
+interface FileUploadJob extends BaseJob {
   scanId: string;
   urls: string[];
   options?: {
@@ -105,8 +105,11 @@ const UPLOAD_ENDPOINTS = [
 
 export class FileUploadAgent extends BaseAgent<FileUploadJob> {
   constructor() {
-    super('fileupload');
+    super('file-upload');
   }
+
+  public readonly name: string = 'File Upload Agent';
+  public readonly description: string = 'Tests file upload functionalities for vulnerabilities.';
 
   protected getSteps() {
     return [

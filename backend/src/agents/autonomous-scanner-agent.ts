@@ -95,6 +95,9 @@ export class AutonomousScannerAgent extends BaseAgent<ScanJob> {
     super('scanner');
   }
 
+  public readonly name: string = 'Autonomous Scanner Agent';
+  public readonly description: string = 'Advanced AI-powered vulnerability scanner with multi-model support and self-improving detection.';
+
   protected getSteps(): Array<{ name: string; metadata?: any }> {
     return [
       { name: 'select_ai_model', metadata: { description: 'Select optimal AI model for task' } },

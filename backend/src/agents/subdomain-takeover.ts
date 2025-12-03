@@ -1,15 +1,13 @@
-import { BaseAgent } from './base-agent';
-import { exec } from 'child_process';
-import { promisify } from 'util';
+import { BaseAgent } from './base';
+import { BaseJob } from '../../../shared/types';
 import axios from 'axios';
 import * as dns from 'dns/promises';
 import Logger from '../utils/logger';
 
-const execAsync = promisify(exec);
-
 interface TakeoverConfig {
-  testActualTakeover?: boolean; // Attempt actual takeover in sandbox
-  platforms?: string[]; // Specific platforms to check
+  fingerprints?: PlatformFingerprint[];
+  concurrency?: number;
+  testActualTakeover?: boolean; // Added missing property
 }
 
 interface PlatformFingerprint {
@@ -18,24 +16,32 @@ interface PlatformFingerprint {
   response: string[];
   nxdomain?: boolean;
   httpStatus?: number[];
-  requiredStrings?: string[];
 }
 
 interface TakeoverFinding {
   subdomain: string;
   platform: string;
-  vulnerable: boolean;
   cname: string;
   evidence: string;
-  severity: 'critical' | 'high' | 'medium';
+  proof: string;
+  confidence: 'confirmed' | 'high' | 'medium' | 'low';
+  severity: 'critical' | 'high' | 'medium' | 'low';
   cvss: number;
-  takeover_possible: boolean;
-  proof?: string;
+  vulnerable?: boolean;
+  service?: string;
+  fingerprint?: string;
+  takeover_possible?: boolean; // Added
 }
 
-export class SubdomainTakeoverAgent extends BaseAgent {
-  name = 'Subdomain Takeover Agent';
-  description = 'Detects dangling DNS records vulnerable to subdomain takeover across 30+ platforms';
+export class SubdomainTakeoverAgent extends BaseAgent<BaseJob> {
+
+
+  constructor() {
+    super('subdomain-takeover');
+  }
+
+  public readonly name: string = 'Subdomain Takeover Agent';
+  public readonly description: string = 'Detects subdomain takeover vulnerabilities.';
 
   // Platform fingerprints for takeover detection
   private platformFingerprints: PlatformFingerprint[] = [
@@ -231,16 +237,15 @@ export class SubdomainTakeoverAgent extends BaseAgent {
     },
   ];
 
-  async getSteps(config?: TakeoverConfig): Promise<string[]> {
+  protected getSteps(): Array<{ name: string; metadata?: any }> {
     return [
-      '🔍 Receiving subdomains from Discovery Agent',
-      '🌐 Performing DNS lookups (A, CNAME records)',
-      '🎯 Detecting dangling DNS records (CNAME → dead service)',
-      '🏢 Fingerprinting platforms (30+ services)',
-      '✅ Verifying takeover vulnerability',
-      '🧪 Testing actual takeover (sandbox mode)',
-      '📊 Generating proof-of-concept',
-      '🤝 Triggering handoffs for confirmed takeovers',
+      { name: 'Receiving subdomains from Discovery Agent', metadata: {} },
+      { name: 'Performing DNS lookups (A, CNAME records)', metadata: {} },
+      { name: 'Detecting dangling DNS records (CNAME → dead service)', metadata: {} },
+      { name: 'Fingerprinting platforms (30+ services)', metadata: {} },
+      { name: 'Verifying takeover vulnerability', metadata: {} },
+      { name: 'Generating proof-of-concept', metadata: {} },
+      { name: 'Reporting findings', metadata: {} },
     ];
   }
 
@@ -267,9 +272,10 @@ export class SubdomainTakeoverAgent extends BaseAgent {
 
       // Trigger handoffs for all findings (takeover = critical)
       if (findings.length > 0) {
-        await this.triggerHandoff(job, 'triage', {
-          reason: `Found ${findings.length} subdomain takeover vulnerabilities`,
-          findings,
+        await this.triggerHandoff('triage', {
+          reason: `Found ${findings.length} confirmed subdomain takeovers`,
+          context: { findings: findings },
+          priority: 'critical'
         });
       }
 
@@ -321,8 +327,9 @@ export class SubdomainTakeoverAgent extends BaseAgent {
         evidence: httpEvidence,
         severity: 'critical',
         cvss: 9.3,
+        confidence: 'high', // Added
         takeover_possible: true,
-        proof: takeoverProof,
+        proof: `CNAME ${cname} points to ${platform.name} which returns 404/NXDOMAIN`,
       };
 
     } catch (error) {
@@ -450,18 +457,7 @@ export class SubdomainTakeoverAgent extends BaseAgent {
     Logger.info(`[${this.name}] Stored ${findings.length} takeover findings`);
   }
 
-  private async triggerHandoff(job: any, targetAgent: string, context: any): Promise<void> {
-    Logger.info(`[${this.name}] Triggering handoff to ${targetAgent}`);
 
-    if (job.handoff) {
-      await job.handoff(targetAgent, {
-        sourceAgent: this.name,
-        reason: context.reason,
-        findings: context.findings,
-        timestamp: new Date().toISOString(),
-      });
-    }
-  }
 }
 
 export default SubdomainTakeoverAgent;

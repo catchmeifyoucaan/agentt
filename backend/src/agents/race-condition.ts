@@ -59,6 +59,9 @@ export class RaceConditionAgent extends BaseAgent<RaceConditionJob> {
     super('racecondition' as any);
   }
 
+  public readonly name: string = 'Race Condition Agent';
+  public readonly description: string = 'Detects race condition vulnerabilities.';
+
   protected getSteps() {
     return [
       { name: 'Identify race-vulnerable endpoints', metadata: { phase: 'discovery' } },
@@ -160,7 +163,7 @@ export class RaceConditionAgent extends BaseAgent<RaceConditionJob> {
         programId,
         'racecondition',
         'complete',
-        'success',
+        'info',
         `Found ${result.vulnerabilities.length} race condition vulnerabilities in ${result.executionTime}ms`
       );
 

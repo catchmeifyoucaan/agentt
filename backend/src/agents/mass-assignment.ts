@@ -12,11 +12,11 @@
 
 import { Job } from 'bullmq';
 import { BaseAgent } from './base';
+import { BaseJob } from '../../../shared/types';
 import logger from '../utils/logger';
 import database from '../services/database';
 
-interface MassAssignmentJob {
-  programId: string;
+interface MassAssignmentJob extends BaseJob {
   scanId: string;
   urls: string[];
   options?: {
@@ -100,8 +100,11 @@ const MASS_ASSIGNMENT_PAYLOADS = {
 
 export class MassAssignmentAgent extends BaseAgent<MassAssignmentJob> {
   constructor() {
-    super('massassignment');
+    super('mass-assignment');
   }
+
+  public readonly name: string = 'Mass Assignment Agent';
+  public readonly description: string = 'Detects Mass Assignment vulnerabilities.';
 
   protected getSteps() {
     return [

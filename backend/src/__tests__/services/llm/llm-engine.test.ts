@@ -56,11 +56,22 @@ describe('LLM Engine', () => {
   describe('Exploit Generation', () => {
     it('should generate exploit code', async () => {
       const code = await llmEngine.generateExploit({
-        vulnerabilityType: 'XSS',
-        targetUrl: 'https://example.com/search?q=test',
-        evidence: 'Reflected <script> tag in search results',
-        language: 'python',
-        framework: 'requests',
+        vulnerability: {
+          type: 'XSS',
+          target: 'https://example.com',
+          parameter: 'q',
+          context: 'Reflected <script> tag in search results'
+        },
+        environment: {
+          waf: 'None',
+          ips: '192.168.1.1',
+          framework: 'Express'
+        },
+        requirements: {
+          stealthy: false,
+          reliable: true,
+          customized: true
+        }
       });
 
       expect(code).toBeDefined();
@@ -73,12 +84,14 @@ describe('LLM Engine', () => {
   describe('Nuclei Template Generation', () => {
     it('should generate Nuclei templates', async () => {
       const template = await llmEngine.generateNucleiTemplate({
-        name: 'test-xss',
-        description: 'Test for XSS in search parameter',
-        severity: 'medium',
-        targetUrl: 'https://example.com/search?q={{payload}}',
-        payload: '<script>alert(1)</script>',
-        matcher: 'contains <script>alert(1)</script> in response',
+        serviceName: 'test-service',
+        vulnerability: {
+          type: 'XSS',
+          description: 'Test for XSS in search parameter',
+          severity: 'medium',
+          indicators: ['<script>alert(1)</script>']
+        },
+        testEndpoint: 'https://example.com/search?q={{payload}}'
       });
 
       expect(template).toBeDefined();
@@ -91,7 +104,7 @@ describe('LLM Engine', () => {
   describe('Code Generation', () => {
     it('should generate code for specific tasks', async () => {
       const code = await llmEngine.generateCode({
-        task: 'Write a Python function to check if a domain is valid',
+        purpose: 'Write a Python function to check if a domain is valid',
         language: 'python',
         requirements: ['Use regex for validation', 'Return boolean'],
       });

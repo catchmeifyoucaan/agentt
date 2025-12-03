@@ -7,6 +7,7 @@ import orchestrator from '../../services/orchestrator';
 import logger from '../../utils/logger';
 import events from '../../services/events';
 import scopeParser from '../../services/scope-parser/scope-parser';
+import encryptionService from '../../services/encryption';
 
 const router = Router();
 
@@ -916,22 +917,44 @@ async function storeParsedScope(
     for (const [credName, credData] of Object.entries(credentials)) {
       try {
         const cred: any = credData;
+        
+        let encryptedValue = '';
+        let credentialType = cred.type || 'custom';
+        let isEncrypted = false;
+
+        // Only encrypt if a value exists
+        if (cred.value) {
+          try {
+            encryptedValue = encryptionService.encrypt(cred.value);
+            credentialType = `encrypted_${credentialType}`; // Prepend 'encrypted_' to type
+            isEncrypted = true;
+            logger.debug({ credName }, 'Credential value encrypted');
+          } catch (encryptionError) {
+            logger.error({ encryptionError, credName }, 'Failed to encrypt credential, storing plaintext');
+            encryptedValue = cred.value;
+            isEncrypted = false;
+          }
+        } else {
+          encryptedValue = cred.value || '';
+        }
+
         await database.query(
           `INSERT INTO scope_credentials (
             id, parsed_scope_id, program_id, credential_name, credential_type,
-            credential_value, username, password, description, is_active
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+            credential_value, username, password, description, is_active, is_encrypted
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
           [
             uuidv4(),
             scopeId,
             programId,
             credName,
-            cred.type || 'custom',
-            cred.value || '',
+            credentialType,
+            encryptedValue,
             cred.username || null,
             cred.password || null,
             cred.description || `Credential for ${credName}`,
             true,
+            isEncrypted,
           ]
         );
       } catch (error) {
@@ -941,7 +964,7 @@ async function storeParsedScope(
 
     logger.info(
       { scopeId, credentialsCount: Object.keys(credentials).length },
-      'Credentials stored (WARNING: should be encrypted in production!)'
+      'Credentials stored (encrypted if value provided)'
     );
 
     return scopeId;

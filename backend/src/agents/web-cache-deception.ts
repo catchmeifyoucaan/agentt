@@ -15,7 +15,9 @@ import { BaseAgent } from './base';
 import logger from '../utils/logger';
 import database from '../services/database';
 
-interface CacheDeceptionJob {
+import { BaseJob } from '../../../shared/types';
+
+interface CacheDeceptionJob extends BaseJob {
   programId: string;
   scanId: string;
   urls: string[];
@@ -87,8 +89,11 @@ const CACHE_PAYLOADS = {
 
 export class WebCacheDeceptionAgent extends BaseAgent<CacheDeceptionJob> {
   constructor() {
-    super('webcachedeception');
+    super('web-cache-deception');
   }
+
+  public readonly name: string = 'Web Cache Deception Agent';
+  public readonly description: string = 'Detects Web Cache Deception vulnerabilities.';
 
   protected getSteps() {
     return [

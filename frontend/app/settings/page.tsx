@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Settings, Bell, Shield, Zap, Database, CheckCircle, AlertCircle, Brain, GitBranch, Server } from 'lucide-react';
-import { settingsApi } from '@/lib/api';
+import { settingsApi, agentSettingsApi } from '@/lib/api';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Badge } from '@/components/ui/badge';
 import { getAllAgents } from '@/lib/agentMetadata';
@@ -64,6 +64,10 @@ export default function SettingsPage() {
   const [routingRules, setRoutingRules] = useState<any[]>([]);
   const [agents, setAgents] = useState(getAllAgents());
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
+  const [selectedAgentType, setSelectedAgentType] = useState<string | null>(null);
+  const [agentSettings, setAgentSettings] = useState<Record<string, any>>({});
+  const [agentSettingsInput, setAgentSettingsInput] = useState<string>('{}');
+  const [agentSettingsSaveStatus, setAgentSettingsSaveStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
 
   // Load settings from backend
   const { data: settingsData } = useQuery({
@@ -103,6 +107,46 @@ export default function SettingsPage() {
   const handleSave = () => {
     setSaveStatus('saving');
     saveMutation.mutate(settings);
+  };
+
+  // Fetch agent settings when selectedAgentType changes
+  useEffect(() => {
+    if (selectedAgentType) {
+      // Use useQuery for agent settings
+      const fetchAgentSpecificSettings = async () => {
+        try {
+          const res = await agentSettingsApi.get(selectedAgentType);
+          setAgentSettings(res.data.settings || {});
+        } catch (error) {
+          console.error(`Failed to fetch settings for ${selectedAgentType}:`, error);
+          setAgentSettings({});
+        }
+      };
+      fetchAgentSpecificSettings();
+    } else {
+      setAgentSettings({});
+    }
+  }, [selectedAgentType]);
+
+  // Update JSON input when agentSettings change
+  useEffect(() => {
+    setAgentSettingsInput(JSON.stringify(agentSettings, null, 2));
+  }, [agentSettings]);
+
+  // Save agent settings
+  const saveAgentSettings = async () => {
+    if (!selectedAgentType) return;
+    setAgentSettingsSaveStatus('saving');
+    try {
+      const parsedSettings = JSON.parse(agentSettingsInput);
+      await agentSettingsApi.update(selectedAgentType, parsedSettings);
+      setAgentSettingsSaveStatus('success');
+      setTimeout(() => setAgentSettingsSaveStatus('idle'), 3000);
+    } catch (error) {
+      console.error(`Failed to save settings for ${selectedAgentType}:`, error);
+      setAgentSettingsSaveStatus('error');
+      setTimeout(() => setAgentSettingsSaveStatus('idle'), 3000);
+    }
   };
 
   return (
@@ -706,12 +750,71 @@ export default function SettingsPage() {
         {/* Agent Configurations */}
         <div className="bg-card border border-border rounded-lg p-6">
           <div className="flex items-center gap-2 mb-4">
-            <Brain className="w-5 h-5" />
-            <h2 className="text-lg font-semibold">Agent Configurations</h2>
+            <Server className="w-5 h-5" />
+            <h2 className="text-lg font-semibold">Agent Fleet Configuration</h2>
           </div>
-          <p className="text-muted-foreground">
-            Agent-specific settings will appear here. (Coming soon!)
-          </p>
+          <div className="space-y-4">
+            <p className="text-muted-foreground mb-4">Select an agent to configure its specific settings.</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {agents.map((agent) => (
+                <div
+                  key={agent.type}
+                  className={`flex items-start justify-between p-3 border rounded-md cursor-pointer hover:bg-muted/50 ${
+                    selectedAgentType === agent.type ? 'ring-2 ring-primary' : ''
+                  }`}
+                  onClick={() => setSelectedAgentType(agent.type)}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className={`p-2 rounded-md ${agent.color.replace('bg-', 'bg-opacity-20 text-').replace('500', '600')}`}>
+                      <agent.icon className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-medium text-sm">{agent.name}</h3>
+                      <p className="text-xs text-muted-foreground line-clamp-1">{agent.description}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={agent.category === 'exploitation' ? 'destructive' : 'secondary'}>
+                      {agent.category}
+                    </Badge>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {selectedAgentType && (
+              <div className="mt-6 border border-border rounded-lg p-4 space-y-4">
+                <h3 className="text-lg font-semibold">Settings for {selectedAgentType}</h3>
+                <textarea
+                  className="w-full h-64 p-3 font-mono text-sm bg-background border border-border rounded-md resize-y focus:outline-none focus:ring-2 focus:ring-primary"
+                  value={agentSettingsInput}
+                  onChange={(e) => setAgentSettingsInput(e.target.value)}
+                  placeholder="Edit agent settings in JSON format..."
+                />
+                <div className="flex justify-end items-center gap-3">
+                  {agentSettingsSaveStatus === 'success' && (
+                    <div className="flex items-center gap-2 text-green-600">
+                      <CheckCircle className="w-5 h-5" />
+                      <span className="text-sm">Agent settings saved!</span>
+                    </div>
+                  )}
+                  {agentSettingsSaveStatus === 'error' && (
+                    <div className="flex items-center gap-2 text-red-600">
+                      <AlertCircle className="w-5 h-5" />
+                      <span className="text-sm">Failed to save agent settings</span>
+                    </div>
+                  )}
+                  <button
+                    onClick={saveAgentSettings}
+                    disabled={agentSettingsSaveStatus === 'saving'}
+                    className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {agentSettingsSaveStatus === 'saving' ? 'Saving...' : 'Save Agent Settings'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="flex justify-end items-center gap-3">

@@ -370,7 +370,7 @@ class ContinuousMonitor extends EventEmitter {
       // Find new subdomains (in newSet but not in currentSet)
       const newSubdomains = Array.from(newSet).filter((s) => !currentSet.has(s));
 
-      return newSubdomains;
+      return newSubdomains as string[];
     } catch (error) {
       logger.error({ error, programId }, 'Failed to detect new subdomains');
       return [];

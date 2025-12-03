@@ -73,6 +73,9 @@ export class AttackGraphAgent extends BaseAgent<AttackGraphJob> {
     super('attack-graph');
   }
 
+  public readonly name: string = 'Attack Graph Agent';
+  public readonly description: string = 'Generates visual attack graphs from security findings.';
+
   protected getSteps() {
     return [
       { name: 'Load findings and assets' },

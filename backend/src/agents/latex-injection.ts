@@ -12,11 +12,11 @@
 
 import { Job } from 'bullmq';
 import { BaseAgent } from './base';
+import { BaseJob } from '../../../shared/types';
 import logger from '../utils/logger';
 import database from '../services/database';
 
-interface LaTeXJob {
-  programId: string;
+interface LaTeXJob extends BaseJob {
   scanId: string;
   urls: string[];
   options?: {
@@ -107,8 +107,11 @@ const LATEX_ENDPOINTS = [
 
 export class LaTeXInjectionAgent extends BaseAgent<LaTeXJob> {
   constructor() {
-    super('latexinjection');
+    super('latex-injection');
   }
+
+  public readonly name: string = 'La Te X Injection Agent';
+  public readonly description: string = 'La Te X Injection agent for security analysis.';
 
   protected getSteps() {
     return [

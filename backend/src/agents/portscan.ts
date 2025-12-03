@@ -28,6 +28,9 @@ export class PortScanAgent extends BaseAgent<PortScanJob> {
   constructor() {
     super('portscan');
   }
+
+  public readonly name: string = 'Port Scan Agent';
+  public readonly description: string = 'Port Scan agent for security analysis.';
   protected getSteps() {
     return [
       {

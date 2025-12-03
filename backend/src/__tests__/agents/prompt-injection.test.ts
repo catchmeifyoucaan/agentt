@@ -4,6 +4,16 @@ import axios from 'axios';
 jest.mock('axios');
 const mockedAxios = axios as jest.Mocked<typeof axios>;
 
+interface LLMEndpoint {
+  url: string;
+  method: string;
+  payloadField: string;
+  detectedModel?: string;
+  hasSystemPrompt?: boolean;
+  hasRAG?: boolean;
+  hasTools?: boolean;
+}
+
 describe('PromptInjectionAgent', () => {
   let agent: PromptInjectionAgent;
 
@@ -21,7 +31,7 @@ describe('PromptInjectionAgent', () => {
 
   describe('getSteps', () => {
     it('should return array of execution steps', async () => {
-      const steps = await agent.getSteps();
+      const steps = (agent as any).getSteps();
       expect(Array.isArray(steps)).toBe(true);
       expect(steps.length).toBeGreaterThan(0);
       expect(steps[0]).toContain('Discovering LLM endpoints');
@@ -209,7 +219,7 @@ describe('PromptInjectionAgent', () => {
 
   describe('Model Fingerprinting', () => {
     it('should detect GPT-4', async () => {
-      const endpoint = {
+      const endpoint: LLMEndpoint = {
         url: 'https://api.example.com/chat',
         method: 'POST',
         payloadField: 'message'
@@ -230,7 +240,7 @@ describe('PromptInjectionAgent', () => {
     });
 
     it('should detect Claude', async () => {
-      const endpoint = {
+      const endpoint: LLMEndpoint = {
         url: 'https://api.example.com/chat',
         method: 'POST',
         payloadField: 'message'

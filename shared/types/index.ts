@@ -89,6 +89,7 @@ export type AgentType =
   | 'collaboration'
   | 'advanced-fuzzer'
   | 'lfi'
+  | 'rce'
   // Utility queues
   | 'shodan'
   | 'censys'
@@ -297,7 +298,11 @@ export interface JobMetadata {
   chunkIndex?: number;
   chunkCount?: number;
   chunkSize?: number;
-  chunkOriginalSize?: number;
+  strategy?: string;
+  handoffId?: string;
+  sourceJobId?: string;
+  routingReason?: string;
+  confidence?: number;
 }
 
 // Specific Job Types

@@ -75,6 +75,9 @@ export class DeserializationAgent extends BaseAgent<DeserializationJob> {
     super('deserialization' as any);
   }
 
+  public readonly name: string = 'Deserialization Agent';
+  public readonly description: string = 'Detects deserialization vulnerabilities.';
+
   protected getSteps() {
     return [
       { name: 'Identify deserialization endpoints', metadata: { phase: 'discovery' } },
@@ -187,7 +190,7 @@ export class DeserializationAgent extends BaseAgent<DeserializationJob> {
         programId,
         'deserialization',
         'complete',
-        'success',
+        'info',
         `Found ${result.vulnerabilities.length} deserialization vulnerabilities in ${result.executionTime}ms`
       );
 

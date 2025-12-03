@@ -69,6 +69,9 @@ export class XXEAgent extends BaseAgent<XXEJob> {
     super('xxe' as any);
   }
 
+  public readonly name: string = 'XXE Agent';
+  public readonly description: string = 'XXE agent for security analysis.';
+
   protected getSteps() {
     return [
       {
@@ -208,7 +211,7 @@ export class XXEAgent extends BaseAgent<XXEJob> {
         programId,
         'xxe',
         'complete',
-        'success',
+        'info',
         `Found ${result.vulnerabilities.length} XXE vulnerabilities in ${result.executionTime}ms`
       );
 

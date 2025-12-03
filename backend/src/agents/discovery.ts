@@ -30,6 +30,9 @@ export class DiscoveryAgent extends BaseAgent<DiscoveryJob> {
   constructor() {
     super('discovery');
   }
+
+  public readonly name: string = 'Discovery Agent';
+  public readonly description: string = 'Discovers assets and potential attack surfaces.';
   protected getSteps() {
     return [
       {

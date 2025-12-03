@@ -12,11 +12,11 @@
 
 import { Job } from 'bullmq';
 import { BaseAgent } from './base';
+import { BaseJob } from '../../../shared/types';
 import logger from '../utils/logger';
 import database from '../services/database';
 
-interface HostHeaderJob {
-  programId: string;
+interface HostHeaderJob extends BaseJob {
   scanId: string;
   urls: string[];
   options?: {
@@ -73,8 +73,11 @@ const HOST_PAYLOADS = {
 
 export class HostHeaderInjectionAgent extends BaseAgent<HostHeaderJob> {
   constructor() {
-    super('hostheader');
+    super('host-header-injection');
   }
+
+  public readonly name: string = 'Host Header Injection Agent';
+  public readonly description: string = 'Detects Host Header Injection vulnerabilities.';
 
   protected getSteps() {
     return [

@@ -1,41 +1,57 @@
-import { BaseAgent } from './base-agent';
-import { exec } from 'child_process';
-import { promisify } from 'util';
+import { BaseAgent } from './base';
+import { BaseJob } from '../../../shared/types';
 import axios from 'axios';
 import Logger from '../utils/logger';
+import { exec } from 'child_process';
+import { promisify } from 'util';
 
 const execAsync = promisify(exec);
 
 interface GitHubConfig {
-  token?: string; // GitHub PAT
-  orgName?: string; // Target organization
-  username?: string; // Target user
-  deepScan?: boolean; // Scan commit history
+  token?: string; // Changed from tokens[] to single token for now, or update code to use array
+  tokens?: string[];
+  orgName?: string;
+  username?: string;
   maxRepos?: number;
+  deepScan?: boolean;
+  orgs?: string[];
+  users?: string[];
+  repos?: string[];
+  keywords?: string[];
+  scanDepth?: 'shallow' | 'deep';
+}
+
+interface SecretFinding {
+  type: string;
+  secret: string; // Redacted in logs
+  file: string;
+  line: number;
+  repo: string;
+  severity: 'critical' | 'high' | 'medium' | 'low';
+  validated: boolean;
+  url: string;
+  repository?: string; // Optional for backward compat
+  secretType?: string; // Optional for backward compat
+  commit?: string; // Optional for backward compat
+  author?: string; // Optional for backward compat
 }
 
 interface SecretPattern {
   name: string;
   regex: RegExp;
   severity: 'critical' | 'high' | 'medium' | 'low';
-  validate?: (match: string) => Promise<boolean>;
+  validate?: (key: string) => Promise<boolean>;
 }
 
-interface SecretFinding {
-  type: string;
-  secret: string;
-  file: string;
-  line: number;
-  commit?: string;
-  repo: string;
-  severity: 'critical' | 'high' | 'medium' | 'low';
-  validated: boolean;
-  url: string;
-}
+export class GitHubSecretsAgent extends BaseAgent<BaseJob> {
 
-export class GitHubSecretsAgent extends BaseAgent {
-  name = 'GitHub Secrets Scanner Agent';
-  description = 'Scans GitHub repositories for exposed secrets, API keys, credentials, and sensitive data';
+
+  constructor() {
+    super('github-secrets');
+  }
+
+  public readonly name: string = 'Git Hub Secrets Agent';
+  public readonly description: string = 'Git Hub Secrets agent for security analysis.';
 
   private secretPatterns: SecretPattern[] = [
     // AWS
@@ -244,15 +260,15 @@ export class GitHubSecretsAgent extends BaseAgent {
     },
   ];
 
-  async getSteps(config?: GitHubConfig): Promise<string[]> {
+  protected getSteps(): Array<{ name: string; metadata?: any }> {
     return [
-      '🔍 Discovering repositories (org/user)',
-      '📦 Cloning/fetching repository metadata',
-      '🔎 Scanning files for 60+ secret patterns',
-      '📜 Deep scanning commit history (TruffleHog)',
-      '✅ Validating found secrets (API testing)',
-      '📊 Analyzing exposure risk',
-      '🤝 Triggering handoffs for critical secrets',
+      { name: 'Discovering repositories (org/user)', metadata: {} },
+      { name: 'Cloning/fetching repository metadata', metadata: {} },
+      { name: 'Scanning files for 60+ secret patterns', metadata: {} },
+      { name: 'Deep scanning commit history (TruffleHog)', metadata: {} },
+      { name: 'Validating found secrets (API testing)', metadata: {} },
+      { name: 'Analyzing exposure risk', metadata: {} },
+      { name: 'Triggering handoffs for critical secrets', metadata: {} },
     ];
   }
 
@@ -296,9 +312,10 @@ export class GitHubSecretsAgent extends BaseAgent {
       // Step 5: Trigger handoffs for critical secrets
       const critical = validated.filter(f => f.severity === 'critical' && f.validated);
       if (critical.length > 0) {
-        await this.triggerHandoff(job, 'triage', {
+        await this.triggerHandoff('triage', {
           reason: `Found ${critical.length} validated critical secrets in GitHub`,
-          findings: critical,
+          context: { findings: critical },
+          priority: 'critical'
         });
       }
 
@@ -569,18 +586,7 @@ export class GitHubSecretsAgent extends BaseAgent {
     Logger.info(`[${this.name}] Stored ${findings.length} secret findings`);
   }
 
-  private async triggerHandoff(job: any, targetAgent: string, context: any): Promise<void> {
-    Logger.info(`[${this.name}] Triggering handoff to ${targetAgent}`);
 
-    if (job.handoff) {
-      await job.handoff(targetAgent, {
-        sourceAgent: this.name,
-        reason: context.reason,
-        findings: context.findings,
-        timestamp: new Date().toISOString(),
-      });
-    }
-  }
 }
 
 export default GitHubSecretsAgent;

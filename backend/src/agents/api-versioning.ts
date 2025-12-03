@@ -3,7 +3,8 @@ import { Job } from 'bullmq';
 import database from '../services/database';
 import logger from '../utils/logger';
 import { BaseAgent } from './base';
-import eventEmitter from '../services/event-emitter';
+import { BaseJob } from '../../../shared/types';
+import eventEmitter from '../services/events';
 
 /**
  * API Versioning Agent
@@ -26,9 +27,7 @@ import eventEmitter from '../services/event-emitter';
  * 8. Version-specific injection vulnerabilities
  */
 
-interface ApiVersioningJob {
-  id: string;
-  programId: string;
+interface ApiVersioningJob extends BaseJob {
   domain: string;
   baseUrl: string;
   endpoints: string[];
@@ -56,6 +55,9 @@ interface VersionVulnerability {
 }
 
 export class APIVersioningAgent extends BaseAgent<ApiVersioningJob> {
+  public readonly name: string = 'API Versioning Agent';
+  public readonly description: string = 'Detects and exploits vulnerabilities in API versioning mechanisms.';
+
   constructor() {
     super('api-versioning' as any);
   }

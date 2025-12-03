@@ -1,7 +1,7 @@
 import database from './src/services/database';
 import queue from './src/services/queue';
 import { v4 as uuidv4 } from 'uuid';
-import { ThreeAgentJob } from '../../shared/types';
+import { ThreeAgentJob } from '../shared/types';
 
 async function triggerThreeAgent() {
   try {

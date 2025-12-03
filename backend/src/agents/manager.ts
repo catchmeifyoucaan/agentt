@@ -104,6 +104,9 @@ export class ManagerAgent extends BaseAgent<BaseJob> {
     super('manager');
   }
 
+  public readonly name: string = 'Manager Agent';
+  public readonly description: string = 'Manages and orchestrates other agents.';
+
   getSteps(): { name: string; metadata?: any }[] {
     return [
       { name: 'Parse natural language command' },

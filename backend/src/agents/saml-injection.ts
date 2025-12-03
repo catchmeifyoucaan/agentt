@@ -13,11 +13,11 @@
 
 import { Job } from 'bullmq';
 import { BaseAgent } from './base';
+import { BaseJob } from '../../../shared/types';
 import logger from '../utils/logger';
 import database from '../services/database';
 
-interface SAMLJob {
-  programId: string;
+interface SAMLJob extends BaseJob {
   scanId: string;
   urls: string[];
   options?: {
@@ -95,8 +95,11 @@ const SAML_ENDPOINTS = [
 
 export class SAMLInjectionAgent extends BaseAgent<SAMLJob> {
   constructor() {
-    super('samlinjection');
+    super('saml-injection');
   }
+
+  public readonly name: string = 'SAML Injection Agent';
+  public readonly description: string = 'SAML Injection agent for security analysis.';
 
   protected getSteps() {
     return [

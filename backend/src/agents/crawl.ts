@@ -13,6 +13,7 @@ import os from 'os';
 import { EnhancedAgentCapabilities } from './enhanced-capabilities';
 import knowledgeStore from '../services/knowledge/knowledge-store';
 import { sharedMemory } from '../services/three-agent/shared-memory';
+import * as cheerio from 'cheerio';
 
 /**
  * ENHANCED Crawl Agent - Phase 3
@@ -35,6 +36,9 @@ export class CrawlAgent extends BaseAgent<CrawlJob> {
   constructor() {
     super('crawl');
   }
+
+  public readonly name: string = 'Crawl Agent';
+  public readonly description: string = 'Crawls web applications to discover endpoints and resources.';
   protected getSteps() {
     return [
       {
@@ -985,51 +989,60 @@ export class CrawlAgent extends BaseAgent<CrawlJob> {
   }
 
   /**
-   * ENHANCED: Extract form parameters with types
+   * ENHANCED: Extract form parameters with types using Cheerio.
+   * Replaces simple regex with robust HTML parsing.
    */
   private async extractFormParameters(htmlContent: string): Promise<any[]> {
     const forms: any[] = [];
+    const $ = cheerio.load(htmlContent);
 
-    // Simple form extraction (in production, use proper HTML parser)
-    const formRegex = /<form[^>]*>([\s\S]*?)<\/form>/gi;
-    let formMatch;
-
-    while ((formMatch = formRegex.exec(htmlContent)) !== null) {
-      const formHtml = formMatch[0];
-      const actionMatch = formHtml.match(/action=['"]([^'"]+)['"]/i);
-      const methodMatch = formHtml.match(/method=['"]([^'"]+)['"]/i);
+    $('form').each((_idx, formElement) => {
+      const $form = $(formElement);
+      const action = $form.attr('action') || '';
+      const method = ($form.attr('method') || 'GET').toUpperCase();
 
       const form: any = {
-        action: actionMatch ? actionMatch[1] : '',
-        method: methodMatch ? methodMatch[1].toUpperCase() : 'GET',
+        action,
+        method,
         parameters: [],
+        inputs: {}, // Store key-value pairs of inputs for easier access
       };
 
-      // Extract input fields
-      const inputRegex = /<input[^>]*>/gi;
-      let inputMatch;
+      $form.find('input, textarea, select').each((_i, inputElement) => {
+        const $input = $(inputElement);
+        const name = $input.attr('name');
+        const type = $input.attr('type') || $input.prop('tagName').toLowerCase(); // input type or textarea/select
+        const value = $input.attr('value') || $input.text(); // For textarea, .text() gets content
+        const required = $input.is('[required]');
 
-      while ((inputMatch = inputRegex.exec(formHtml)) !== null) {
-        const inputHtml = inputMatch[0];
-        const nameMatch = inputHtml.match(/name=['"]([^'"]+)['"]/i);
-        const typeMatch = inputHtml.match(/type=['"]([^'"]+)['"]/i);
-        const requiredMatch = inputHtml.match(/required/i);
+        if (name) {
+          const param: any = { name, type, required };
+          if (value && type !== 'password') { // Don't pre-fill passwords
+            param.value = value;
+          }
 
-        if (nameMatch) {
-          form.parameters.push({
-            name: nameMatch[1],
-            type: typeMatch ? typeMatch[1] : 'text',
-            required: !!requiredMatch,
-          });
+          if (type === 'select') {
+            param.options = [];
+            $input.find('option').each((_j, optionElement) => {
+              const $option = $(optionElement);
+              param.options.push({
+                value: $option.attr('value') || $option.text(),
+                text: $option.text(),
+                selected: $option.is(':selected')
+              });
+            });
+          }
+          form.parameters.push(param);
+          form.inputs[name] = param; // Store by name
         }
-      }
+      });
 
-      if (form.parameters.length > 0) {
+      if (form.parameters.length > 0 || action || method !== 'GET') { // Consider forms without visible inputs if they have action/method
         forms.push(form);
       }
-    }
+    });
 
-    logger.info({ count: forms.length }, 'Extracted form parameters');
+    logger.info({ count: forms.length }, 'ENHANCED: Extracted form parameters using Cheerio');
     return forms;
   }
 

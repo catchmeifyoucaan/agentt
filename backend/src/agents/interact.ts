@@ -39,6 +39,9 @@ export class InteractAgent extends BaseAgent<InteractJob> {
   constructor() {
     super('interact');
   }
+
+  public readonly name: string = 'Interact Agent';
+  public readonly description: string = 'Facilitates interaction with external systems.';
   protected getSteps() {
     return [
       {

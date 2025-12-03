@@ -51,6 +51,9 @@ export class JWTAttackAgent extends BaseAgent<JWTAttackJob> {
     super('jwt-attack');
   }
 
+  public readonly name: string = 'JWT Attack Agent';
+  public readonly description: string = 'JWT Attack agent for security analysis.';
+
   protected getSteps() {
     return [
       { name: 'Parse and analyze JWT' },

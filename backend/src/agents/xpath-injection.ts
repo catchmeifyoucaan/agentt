@@ -15,8 +15,9 @@ import { BaseAgent } from './base';
 import logger from '../utils/logger';
 import database from '../services/database';
 
-interface XPathJob {
-  programId: string;
+import { BaseJob } from '../../../shared/types';
+
+interface XPathJob extends BaseJob {
   scanId: string;
   urls: string[];
   options?: {
@@ -90,8 +91,11 @@ const XPATH_PAYLOADS = {
 
 export class XPathInjectionAgent extends BaseAgent<XPathJob> {
   constructor() {
-    super('xpathinjection');
+    super('xpath-injection');
   }
+
+  public readonly name: string = 'X Path Injection Agent';
+  public readonly description: string = 'X Path Injection agent for security analysis.';
 
   protected getSteps() {
     return [

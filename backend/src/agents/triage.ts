@@ -29,6 +29,9 @@ export class TriageAgent extends BaseAgent<TriageJob> {
   constructor() {
     super('triage');
   }
+
+  public readonly name: string = 'Triage Agent';
+  public readonly description: string = 'Triage and prioritize vulnerabilities.';
   protected getSteps() {
     return [
       {

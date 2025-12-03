@@ -118,6 +118,10 @@ interface JobMetadata extends Record<string, any> {
 export abstract class BaseAgent<T extends BaseJob> {
   protected agentType: AgentType;
   protected workerId: string;
+
+  // Agent metadata - must be implemented by subclasses
+  public abstract readonly name: string;
+  public abstract readonly description: string;
   protected tracer = trace.getTracer('agenthunt-agent');
   protected agentSettings: Record<string, any> = {}; // Dynamic agent settings
 
@@ -144,7 +148,7 @@ export abstract class BaseAgent<T extends BaseJob> {
    */
   protected async loadAgentSettings(): Promise<void> {
     try {
-      const settings = await agentSettingsService.getSettings(this.agentType);
+      const settings = await agentSettingsService.getSettings(this.agentType as any);
       if (settings) {
         this.agentSettings = settings.settings;
         logger.info(
@@ -218,7 +222,7 @@ export abstract class BaseAgent<T extends BaseJob> {
    */
   protected getIdentity(): AgentIdentity {
     return {
-      type: this.agentType,
+      type: this.agentType as any,
       instanceId: this.workerId,
       capabilities: this.getCapabilities(),
       currentLoad: 0, // Could be enhanced to track actual load
@@ -294,7 +298,7 @@ export abstract class BaseAgent<T extends BaseJob> {
       let checkpointId: string | undefined;
 
       try {
-        // Initialize progress tracking (Claude Code TodoWrite pattern)
+        // Initialize progress tracking
         const steps = this.getSteps();
         if (steps.length > 0 && jobId !== 'unknown') {
           await this.progressTracker.initializeProgress(
@@ -311,7 +315,7 @@ export abstract class BaseAgent<T extends BaseJob> {
         }
 
         // Record heartbeat with metrics
-        await this.health.recordHeartbeat(this.agentType, this.workerId, job.data.programId, {
+        await this.health.recordHeartbeat(this.agentType as any, this.workerId, job.data.programId, {
           jobsProcessed: 0,
           memoryUsage: Math.floor(process.memoryUsage().heapUsed / 1024 / 1024),
         });
@@ -330,7 +334,7 @@ export abstract class BaseAgent<T extends BaseJob> {
         // Record successful execution for causal learning
         this.evolution
           .recordAgentExecution(
-            this.agentType,
+            this.agentType as any,
             jobId,
             {
               priority: job.opts?.priority || 5,
@@ -359,7 +363,7 @@ export abstract class BaseAgent<T extends BaseJob> {
         await this.triggerWorkflows(job, result);
 
         // Update health metrics
-        await this.health.recordHeartbeat(this.agentType, this.workerId, job.data.programId, {
+        await this.health.recordHeartbeat(this.agentType as any, this.workerId, job.data.programId, {
           jobsProcessed: 1,
           jobsFailed: 0,
         });
@@ -372,7 +376,7 @@ export abstract class BaseAgent<T extends BaseJob> {
         // Record failed execution for causal learning
         this.evolution
           .recordAgentExecution(
-            this.agentType,
+            this.agentType as any,
             jobId,
             {
               priority: job.opts?.priority || 5,
@@ -389,7 +393,7 @@ export abstract class BaseAgent<T extends BaseJob> {
 
         // Attempt auto-debugging (non-blocking)
         this.evolution
-          .debugAgentFailure(this.agentType, jobId, error, {
+          .debugAgentFailure(this.agentType as any, jobId, error, {
             stackTrace: error.stack,
           })
           .then((debugResult) => {
@@ -418,7 +422,7 @@ export abstract class BaseAgent<T extends BaseJob> {
         }
 
         // Update health metrics
-        await this.health.recordHeartbeat(this.agentType, this.workerId, job.data.programId, {
+        await this.health.recordHeartbeat(this.agentType as any, this.workerId, job.data.programId, {
           jobsProcessed: 0,
           jobsFailed: 1,
         });
@@ -493,6 +497,22 @@ export abstract class BaseAgent<T extends BaseJob> {
     } catch (error: any) {
       logger.error({ error, jobId: job.id }, 'Failed to check workflow triggers');
     }
+  }
+
+  /**
+   * Update job progress (Legacy/Compatibility wrapper)
+   */
+  protected async updateProgress(
+    job: Job<T>,
+    percentage: number,
+    message: string
+  ): Promise<void> {
+    await this.updateJobProgress(job.id || 'unknown', {
+      current: Math.floor(percentage),
+      total: 100,
+      percentage: Math.floor(percentage),
+      message,
+    });
   }
 
   /**
@@ -1206,7 +1226,91 @@ export abstract class BaseAgent<T extends BaseJob> {
       'Creating rich handoff with complete context and trace context'
     );
 
-    return this.richHandoffs.createHandoff(fromAgent, toAgentType, updatedContext, outputContract);
+    return this.richHandoffs.createHandoff(fromAgent as any, toAgentType, updatedContext, outputContract);
+  }
+
+  /**
+   * Update status of a specific step in the job progress
+   */
+  protected async updateStepStatus(
+    jobId: string,
+    stepIndex: number,
+    status: 'pending' | 'running' | 'completed' | 'failed',
+    data?: any
+  ): Promise<void> {
+    try {
+      await this.progressTracker.updateStep(jobId, stepIndex, status, data);
+    } catch (error) {
+      logger.error({ error, jobId, stepIndex }, 'Failed to update step status');
+    }
+  }
+
+  /**
+   * Create a handoff to another agent
+   * Wraps richHandoffs for backward compatibility
+   */
+  protected async createHandoff(
+    jobId: string,
+    fromAgent: string,
+    toAgent: string,
+    context: any,
+    programId: string
+  ): Promise<string> {
+    // Map to richHandoffs
+    const handoffContext: RichHandoffContext = {
+      objectives: {
+        primary: context.reason || 'Further analysis',
+        secondary: [],
+      },
+      reasoning: {
+        trigger: context.reason || 'Automated handoff',
+        confidence: 0.9,
+        decisionFactors: [],
+      },
+      parentResult: context,
+      successCriteria: {
+        qualityThreshold: 0.7,
+      },
+      inherited: {
+        programId,
+        rateLimit: 10,
+        timeout: 300000,
+      },
+    };
+
+    const outputContract: OutputContract = {
+      format: 'json',
+      schema: {},
+    };
+
+    return this.richHandoffs.createHandoff(
+      { type: fromAgent as any, instanceId: this.workerId, jobId, programId },
+      toAgent,
+      handoffContext,
+      outputContract
+    );
+  }
+
+  /**
+   * Trigger handoff (Legacy alias)
+   */
+  protected async triggerHandoff(
+    toAgent: string,
+    options: { reason: string; context: any; priority?: string | number }
+  ): Promise<void> {
+    let priorityNum = 5;
+    if (typeof options.priority === 'number') priorityNum = options.priority;
+    if (options.priority === 'high') priorityNum = 8;
+    if (options.priority === 'critical') priorityNum = 10;
+    if (options.priority === 'medium') priorityNum = 5;
+    if (options.priority === 'low') priorityNum = 2;
+
+    await this.handoff(toAgent, {
+      toAgent,
+      reason: options.reason,
+      data: options.context,
+      priority: priorityNum,
+    });
   }
 
   /**

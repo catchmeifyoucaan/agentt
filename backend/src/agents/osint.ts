@@ -58,6 +58,9 @@ export class OsintAgent extends BaseAgent<OsintJob> {
   constructor() {
     super('osint' as any);
   }
+
+  public readonly name: string = 'Osint Agent';
+  public readonly description: string = 'Performs Open Source Intelligence (OSINT) gathering.';
   protected getSteps() {
     return [
       {

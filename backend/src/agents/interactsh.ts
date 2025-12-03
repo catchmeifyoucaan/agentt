@@ -1,34 +1,50 @@
-import { BaseAgent } from './base-agent';
+import { BaseAgent } from './base';
+import { BaseJob } from '../../../shared/types';
 import axios from 'axios';
-import { createHash, randomBytes } from 'crypto';
 import Logger from '../utils/logger';
+import { randomBytes } from 'crypto';
 
 interface InteractshConfig {
-  serverUrl?: string; // Custom Interactsh server
-  pollingInterval?: number; // ms
-  timeout?: number; // seconds
+  server?: string;
+  serverUrl?: string;
+  token?: string;
+  pollInterval?: number;
+}
+
+interface Interaction {
+  protocol: string;
+  uniqueId: string;
+  fullId: string;
+  senderIp: string;
+  timestamp: string;
+  queryType?: string;
+  rawData?: string;
 }
 
 interface OOBPayload {
   id: string;
-  type: 'dns' | 'http' | 'https' | 'smtp' | 'ldap' | 'ftp';
+  type: string;
   payload: string;
-  url: string;
-  timestamp: number;
+  jobId?: string;
+  target?: string;
+  createdAt?: string;
+  url?: string;
+  timestamp?: number;
 }
 
 interface OOBCallback {
-  protocol: string;
-  uniqueId: string;
-  fullId: string;
-  rawRequest: string;
-  remoteAddress: string;
-  timestamp: string;
+  interaction?: Interaction;
+  payload?: OOBPayload;
+  protocol?: string;
+  uniqueId?: string;
+  fullId?: string;
+  remoteAddress?: string;
+  timestamp?: string;
+  rawRequest?: string;
 }
 
-export class InteractshAgent extends BaseAgent {
-  name = 'Interactsh OOB Detection Agent';
-  description = 'Out-of-Band vulnerability detection using Interactsh for blind SSRF, XSS, XXE, Log4Shell, and more';
+export class InteractshAgent extends BaseAgent<BaseJob> {
+
 
   private serverUrl: string;
   private sessionId: string;
@@ -37,22 +53,24 @@ export class InteractshAgent extends BaseAgent {
   private activePayloads: Map<string, OOBPayload> = new Map();
 
   constructor(config?: InteractshConfig) {
-    super();
-    this.serverUrl = config?.serverUrl || 'https://interact.sh'; // Public Interactsh or self-hosted
+    super('interactsh');
+    this.serverUrl = config?.server || 'https://interact.sh'; // Public Interactsh or self-hosted
     this.sessionId = this.generateSessionId();
     this.correlationId = this.generateCorrelationId();
     this.secretKey = this.generateSecretKey();
   }
 
-  async getSteps(): Promise<string[]> {
+  public readonly name: string = 'Interactsh Agent';
+  public readonly description: string = 'Integrates with Interactsh for out-of-band interaction detection.';
+
+  protected getSteps(): Array<{ name: string; metadata?: any }> {
     return [
-      '🔗 Registering with Interactsh server',
-      '🎯 Generating unique OOB payloads (DNS, HTTP, HTTPS, SMTP)',
-      '📡 Injecting payloads into target applications',
-      '⏰ Polling for callbacks (DNS queries, HTTP requests)',
-      '🔍 Analyzing callback data for vulnerabilities',
-      '📊 Correlating payloads with findings',
-      '🤝 Triggering handoffs for confirmed blind vulns',
+      { name: 'Generating OOB payloads', metadata: {} },
+      { name: 'Injecting payloads into target', metadata: {} },
+      { name: 'Polling for interactions', metadata: {} },
+      { name: 'Correlating interactions with payloads', metadata: {} },
+      { name: 'Analyzing protocol-specific data', metadata: {} },
+      { name: 'Verifying findings', metadata: {} },
     ];
   }
 
@@ -110,9 +128,10 @@ export class InteractshAgent extends BaseAgent {
 
       // Step 6: Trigger handoffs
       if (confirmed.length > 0) {
-        await this.triggerHandoff(job, 'triage', {
-          reason: `Found ${confirmed.length} blind vulnerabilities via OOB`,
-          findings: confirmed,
+        await this.triggerHandoff('triage', {
+          reason: `Found ${confirmed.length} validated OOB interactions`,
+          context: { findings: confirmed },
+          priority: 'critical'
         });
       }
 
@@ -527,18 +546,7 @@ export class InteractshAgent extends BaseAgent {
     Logger.info(`[${this.name}] Stored ${findings.length} confirmed findings`);
   }
 
-  private async triggerHandoff(job: any, targetAgent: string, context: any): Promise<void> {
-    Logger.info(`[${this.name}] Triggering handoff to ${targetAgent}`);
 
-    if (job.handoff) {
-      await job.handoff(targetAgent, {
-        sourceAgent: this.name,
-        reason: context.reason,
-        findings: context.findings,
-        timestamp: new Date().toISOString(),
-      });
-    }
-  }
 
   private sleep(ms: number): Promise<void> {
     return new Promise(resolve => setTimeout(resolve, ms));

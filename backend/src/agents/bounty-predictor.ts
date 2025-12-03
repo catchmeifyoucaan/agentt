@@ -90,6 +90,9 @@ export class BountyPredictorAgent extends BaseAgent<BountyPredictorJob> {
     this.initializeModel();
   }
 
+  public readonly name: string = 'Bounty Predictor Agent';
+  public readonly description: string = 'Predicts potential bounty payouts for vulnerabilities using machine learning.';
+
   protected getSteps() {
     return [
       { name: 'Load historical data' },

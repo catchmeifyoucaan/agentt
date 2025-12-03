@@ -78,6 +78,9 @@ export class CloudMisconfigAgent extends BaseAgent<CloudMisconfigJob> {
   constructor() {
     super('cloudmisconfig' as any);
   }
+
+  public readonly name: string = 'Cloud Misconfig Agent';
+  public readonly description: string = 'Cloud Misconfig agent for security analysis.';
   protected getSteps() {
     return [
       {

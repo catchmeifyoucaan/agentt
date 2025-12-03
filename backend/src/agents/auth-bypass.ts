@@ -9,7 +9,7 @@ import { EnhancedAgentCapabilities } from './enhanced-capabilities';
 import knowledgeStore from '../services/knowledge/knowledge-store';
 import { sharedMemory } from '../services/three-agent/shared-memory';
 import { v4 as uuidv4 } from 'uuid';
-import { executeCommand } from '../utils/execute';
+
 
 export interface AuthBypassJob extends BaseJob {
   programId: string;
@@ -69,6 +69,9 @@ export class AuthBypassAgent extends BaseAgent<AuthBypassJob> {
   constructor() {
     super('authbypass' as any);
   }
+
+  public readonly name: string = 'Auth Bypass Agent';
+  public readonly description: string = 'Detects authentication and authorization bypass vulnerabilities.';
 
   protected getSteps() {
     return [
@@ -202,7 +205,7 @@ export class AuthBypassAgent extends BaseAgent<AuthBypassJob> {
         programId,
         'authbypass',
         'complete',
-        'success',
+        'info',
         `Found ${result.vulnerabilities.length} authentication vulnerabilities in ${result.executionTime}ms`
       );
 

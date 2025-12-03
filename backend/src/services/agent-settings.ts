@@ -14,17 +14,13 @@ class AgentSettingsService {
   async getSettings(agentType: AgentType): Promise<AgentSettings | null> {
     try {
       const result = await database.query(
-        `SELECT agent_type, settings FROM agent_settings WHERE agent_type = $1`,
+        `SELECT agent_type, config FROM agent_settings WHERE agent_type = $1`,
         [agentType]
       );
 
-      if (result.rows.length === 0) {
-        return null;
-      }
-
       return {
         agentType: result.rows[0].agent_type,
-        settings: result.rows[0].settings,
+        settings: result.rows[0].config, // Changed from .settings to .config
       };
     } catch (error: any) {
       logger.error({ error, agentType }, 'Failed to retrieve agent settings');
@@ -42,17 +38,17 @@ class AgentSettingsService {
   ): Promise<AgentSettings> {
     try {
       const result = await database.query(
-        `INSERT INTO agent_settings (agent_type, settings)
+        `INSERT INTO agent_settings (agent_type, config)
          VALUES ($1, $2)
-         ON CONFLICT (agent_type) DO UPDATE SET settings = EXCLUDED.settings, updated_at = CURRENT_TIMESTAMP
-         RETURNING agent_type, settings`,
+         ON CONFLICT (agent_type) DO UPDATE SET config = EXCLUDED.config, updated_at = CURRENT_TIMESTAMP
+         RETURNING agent_type, config`,
         [agentType, newSettings]
       );
 
       logger.info({ agentType }, 'Agent settings updated');
       return {
         agentType: result.rows[0].agent_type,
-        settings: result.rows[0].settings,
+        settings: result.rows[0].config, // Changed from .settings to .config
       };
     } catch (error: any) {
       logger.error({ error, agentType }, 'Failed to update agent settings');
@@ -65,10 +61,10 @@ class AgentSettingsService {
    */
   async getAllSettings(): Promise<AgentSettings[]> {
     try {
-      const result = await database.query(`SELECT agent_type, settings FROM agent_settings`);
+      const result = await database.query(`SELECT agent_type, config FROM agent_settings`);
       return result.rows.map((row: any) => ({
         agentType: row.agent_type,
-        settings: row.settings,
+        settings: row.config, // Changed from .settings to .config
       }));
     } catch (error: any) {
       logger.error({ error }, 'Failed to retrieve all agent settings');

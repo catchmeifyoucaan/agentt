@@ -80,6 +80,9 @@ export class WebVulnsAgent extends BaseAgent<WebVulnsJob> {
   constructor() {
     super('webvulns' as any);
   }
+
+  public readonly name: string = 'Web Vulns Agent';
+  public readonly description: string = 'Web Vulns agent for security analysis.';
   protected getSteps() {
     return [
       {

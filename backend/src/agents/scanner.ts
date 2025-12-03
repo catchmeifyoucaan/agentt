@@ -37,6 +37,9 @@ export class ScannerAgent extends BaseAgent<ScannerJob> {
   constructor() {
     super('scanner');
   }
+
+  public readonly name: string = 'Scanner Agent';
+  public readonly description: string = 'Generic security scanner agent.';
   protected getSteps() {
     return [
       {

@@ -27,6 +27,9 @@ export class FingerprintAgent extends BaseAgent<FingerprintJob> {
     super('fingerprint');
   }
 
+  public readonly name: string = 'Fingerprint Agent';
+  public readonly description: string = 'Fingerprints technologies used by target applications.';
+
   protected getSteps() {
     return [
       { name: 'Load targets from database', metadata: {} },

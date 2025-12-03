@@ -13,11 +13,11 @@
 
 import { Job } from 'bullmq';
 import { BaseAgent } from './base';
+import { BaseJob } from '../../../shared/types';
 import logger from '../utils/logger';
 import database from '../services/database';
 
-interface DNSRebindingJob {
-  programId: string;
+interface DNSRebindingJob extends BaseJob {
   scanId: string;
   targetDomain: string;
   internalTargets?: string[];
@@ -77,8 +77,11 @@ const COMMON_PORTS = [
 
 export class DNSRebindingAgent extends BaseAgent<DNSRebindingJob> {
   constructor() {
-    super('dnsrebinding');
+    super('dns-rebinding');
   }
+
+  public readonly name: string = 'DNS Rebinding Agent';
+  public readonly description: string = 'DNS Rebinding agent for security analysis.';
 
   protected getSteps() {
     return [

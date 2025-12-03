@@ -84,6 +84,9 @@ export class WaybackDiffAgent extends BaseAgent<WaybackDiffJob> {
     super('wayback-diff');
   }
 
+  public readonly name: string = 'Wayback Diff Agent';
+  public readonly description: string = 'Identifies changes in web pages using Wayback Machine data.';
+
   protected getSteps() {
     return [
       { name: 'Fetch historical URLs from Wayback Machine' },

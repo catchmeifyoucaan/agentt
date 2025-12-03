@@ -75,6 +75,9 @@ export class CSRFAgent extends BaseAgent<CSRFJob> {
     super('csrf' as any);
   }
 
+  public readonly name: string = 'CSRF Agent';
+  public readonly description: string = 'CSRF agent for security analysis.';
+
   protected getSteps() {
     return [
       { name: 'Identify state-changing endpoints', metadata: { phase: 'discovery' } },
@@ -207,7 +210,7 @@ export class CSRFAgent extends BaseAgent<CSRFJob> {
         programId,
         'csrf',
         'complete',
-        'success',
+        'info',
         `Found ${result.vulnerabilities.length} CSRF vulnerabilities in ${result.executionTime}ms`
       );
 

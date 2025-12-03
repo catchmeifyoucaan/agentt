@@ -14,11 +14,11 @@
 
 import { Job } from 'bullmq';
 import { BaseAgent } from './base';
+import { BaseJob } from '../../../shared/types';
 import logger from '../utils/logger';
 import database from '../services/database';
 
-interface ClickjackingJob {
-  programId: string;
+interface ClickjackingJob extends BaseJob {
   scanId: string;
   urls: string[];
   options?: {
@@ -127,6 +127,9 @@ function showStep2() { document.getElementById('step2').style.display='block'; }
   constructor() {
     super('clickjacking');
   }
+
+  public readonly name: string = 'Clickjacking Agent';
+  public readonly description: string = 'Detects Clickjacking vulnerabilities.';
 
   protected getSteps() {
     return [

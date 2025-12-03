@@ -21,6 +21,7 @@ import logger from '../../utils/logger';
 import { ProxyCore, InterceptedRequest, InterceptedResponse, InterceptionRule, ProxyConfig } from './proxy-core';
 import turboIntruder, { TurboIntruder, TurboRequest, AttackConfig, AttackResult, PayloadSet } from './turbo-intruder';
 import graphqlAnalyzer, { GraphQLAnalyzer, GraphQLTestResult } from './graphql-analyzer';
+import comparerService from './comparer-service';
 
 // ============================================
 // Types
@@ -443,39 +444,19 @@ class InterceptorService extends EventEmitter {
   }
 
   public compareItems(id1: string, id2: string): {
-    differences: Array<{ line: number; type: 'added' | 'removed' | 'changed'; content: string }>;
+    diffOutput: string;
     similarity: number;
   } {
     const item1 = this.comparerItems.find((i) => i.id === id1);
     const item2 = this.comparerItems.find((i) => i.id === id2);
 
     if (!item1 || !item2) {
-      return { differences: [], similarity: 0 };
+      return { diffOutput: 'Items not found.', similarity: 0 };
     }
 
-    const lines1 = item1.content.split('\n');
-    const lines2 = item2.content.split('\n');
-    const differences: Array<{ line: number; type: 'added' | 'removed' | 'changed'; content: string }> = [];
+    const { diffString, combinedSimilarity } = comparerService.compareText(item1.content, item2.content);
 
-    // Simple line-by-line diff
-    const maxLines = Math.max(lines1.length, lines2.length);
-    let matchingLines = 0;
-
-    for (let i = 0; i < maxLines; i++) {
-      if (i >= lines1.length) {
-        differences.push({ line: i + 1, type: 'added', content: lines2[i] });
-      } else if (i >= lines2.length) {
-        differences.push({ line: i + 1, type: 'removed', content: lines1[i] });
-      } else if (lines1[i] !== lines2[i]) {
-        differences.push({ line: i + 1, type: 'changed', content: `${lines1[i]} → ${lines2[i]}` });
-      } else {
-        matchingLines++;
-      }
-    }
-
-    const similarity = maxLines > 0 ? matchingLines / maxLines : 1;
-
-    return { differences, similarity };
+    return { diffOutput: diffString, similarity: combinedSimilarity };
   }
 
   public clearComparer(): void {

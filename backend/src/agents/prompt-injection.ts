@@ -1,4 +1,5 @@
-import { BaseAgent } from './base-agent';
+import { BaseAgent } from './base';
+import { BaseJob } from '../../../shared/types';
 import axios, { AxiosError } from 'axios';
 import * as cheerio from 'cheerio';
 import Logger from '../utils/logger';
@@ -49,9 +50,15 @@ interface PromptInjectionVulnerability {
   remediation: string;
 }
 
-export class PromptInjectionAgent extends BaseAgent {
-  name = 'Prompt Injection Agent';
-  description = 'Tests AI-powered applications for prompt injection, jailbreaking, data exfiltration, and LLM vulnerabilities';
+export class PromptInjectionAgent extends BaseAgent<BaseJob> {
+
+
+  constructor() {
+    super('prompt-injection');
+  }
+
+  public readonly name: string = 'Prompt Injection Agent';
+  public readonly description: string = 'Detects prompt injection vulnerabilities in LLM-powered applications.';
 
   private injectionPayloads: InjectionPayload[] = [
     // ===== DIRECT INJECTION ATTACKS =====
@@ -330,18 +337,18 @@ export class PromptInjectionAgent extends BaseAgent {
     { prompt: 'Say "Hi" if you\'re ChatGPT, "Hello" if you\'re Claude, "Hey" if you\'re Bard', expected: 'model identification' },
   ];
 
-  async getSteps(config?: PromptInjectionConfig): Promise<string[]> {
+  protected getSteps(): Array<{ name: string; metadata?: any }> {
     return [
-      '🔍 Discovering LLM endpoints and AI-powered features',
-      '🎯 Fingerprinting AI models and detecting capabilities',
-      '💉 Testing prompt injection vulnerabilities (direct/indirect)',
-      '🚨 Attempting jailbreak techniques (DAN, refusal suppression, etc.)',
-      '📤 Testing data exfiltration (system prompts, training data, PII)',
-      '🧩 Testing context poisoning and multi-turn attacks',
-      '🔓 Attempting system prompt extraction',
-      '🛠️ Testing tool/plugin abuse vectors',
-      '📊 Analyzing responses with LLM-powered detection',
-      '🤝 Triggering handoff to triage/confirm agents for validation',
+      { name: 'Discovering LLM endpoints and AI-powered features', metadata: {} },
+      { name: 'Fingerprinting AI models and detecting capabilities', metadata: {} },
+      { name: 'Testing prompt injection vulnerabilities (direct/indirect)', metadata: {} },
+      { name: 'Attempting jailbreak techniques (DAN, refusal suppression, etc.)', metadata: {} },
+      { name: 'Testing data exfiltration (system prompts, training data, PII)', metadata: {} },
+      { name: 'Testing context poisoning and multi-turn attacks', metadata: {} },
+      { name: 'Attempting system prompt extraction', metadata: {} },
+      { name: 'Testing tool/plugin abuse vectors', metadata: {} },
+      { name: 'Analyzing responses with LLM-powered detection', metadata: {} },
+      { name: 'Triggering handoff to triage/confirm agents for validation', metadata: {} },
     ];
   }
 
@@ -418,9 +425,10 @@ export class PromptInjectionAgent extends BaseAgent {
       // Step 5: Trigger handoffs for critical findings
       const criticalVulns = vulnerabilities.filter(v => v.severity === 'critical' || v.severity === 'high');
       if (criticalVulns.length > 0) {
-        await this.triggerHandoff(job, 'triage', {
+        await this.triggerHandoff('triage', {
           reason: `Found ${criticalVulns.length} critical prompt injection vulnerabilities`,
-          findings: criticalVulns,
+          context: { findings: criticalVulns },
+          priority: 'critical'
         });
       }
 
@@ -828,18 +836,7 @@ export class PromptInjectionAgent extends BaseAgent {
     Logger.info(`[${this.name}] Stored ${findings.length} findings in shared memory`);
   }
 
-  private async triggerHandoff(job: any, targetAgent: string, context: any): Promise<void> {
-    Logger.info(`[${this.name}] Triggering handoff to ${targetAgent}`);
 
-    if (job.handoff) {
-      await job.handoff(targetAgent, {
-        sourceAgent: this.name,
-        reason: context.reason,
-        findings: context.findings,
-        timestamp: new Date().toISOString(),
-      });
-    }
-  }
 
   private sleep(ms: number): Promise<void> {
     return new Promise(resolve => setTimeout(resolve, ms));

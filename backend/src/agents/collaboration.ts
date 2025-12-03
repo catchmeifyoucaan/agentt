@@ -63,6 +63,9 @@ export class CollaborationAgent extends BaseAgent<CollaborationJob> {
     super('collaboration');
   }
 
+  public readonly name: string = 'Collaboration Agent';
+  public readonly description: string = 'Facilitates collaboration between agents.';
+
   protected getSteps() {
     return [
       { name: 'Load team data' },

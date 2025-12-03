@@ -89,6 +89,9 @@ export class ServerlessAgent extends BaseAgent<ServerlessJob> {
     super('serverless' as any);
   }
 
+  public readonly name: string = 'Serverless Agent';
+  public readonly description: string = 'Tests serverless functions and applications for vulnerabilities.';
+
   protected getSteps() {
     return [
       { name: 'Identify serverless endpoints', metadata: { phase: 'discovery' } },
@@ -196,7 +199,7 @@ export class ServerlessAgent extends BaseAgent<ServerlessJob> {
         programId,
         'serverless',
         'complete',
-        'success',
+        'info',
         `Found ${result.vulnerabilities.length} serverless vulnerabilities across ${result.platformsDetected.length} platforms in ${result.executionTime}ms`
       );
 

@@ -76,6 +76,9 @@ export class GRPCAgent extends BaseAgent<GRPCJob> {
     super('grpc' as any);
   }
 
+  public readonly name: string = 'GRPC Agent';
+  public readonly description: string = 'GRPC agent for security analysis.';
+
   protected getSteps() {
     return [
       { name: 'Identify gRPC endpoints', metadata: { phase: 'discovery' } },
@@ -191,7 +194,7 @@ export class GRPCAgent extends BaseAgent<GRPCJob> {
         programId,
         'grpc',
         'complete',
-        'success',
+        'info',
         `Found ${result.vulnerabilities.length} gRPC vulnerabilities, discovered ${result.servicesDiscovered} services in ${result.executionTime}ms`
       );
 

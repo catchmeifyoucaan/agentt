@@ -1,4 +1,5 @@
-import { BaseAgent } from './base-agent';
+import { BaseAgent } from './base';
+import { BaseJob } from '../../../shared/types';
 import axios from 'axios';
 import * as crypto from 'crypto';
 import Logger from '../utils/logger';
@@ -23,9 +24,15 @@ interface BucketFinding {
   cvss: number;
 }
 
-export class CloudStorageAgent extends BaseAgent {
-  name = 'Cloud Storage Enumeration Agent';
-  description = 'Discovers and tests misconfigured cloud storage buckets (S3, Azure, GCP, DigitalOcean, Oracle)';
+export class CloudStorageAgent extends BaseAgent<BaseJob> {
+
+
+  constructor() {
+    super('cloud-storage');
+  }
+
+  public readonly name: string = 'Cloud Storage Agent';
+  public readonly description: string = 'Tests cloud storage services for vulnerabilities.';
 
   private commonWords = [
     'admin', 'api', 'app', 'assets', 'backup', 'backups', 'beta', 'cdn',
@@ -42,18 +49,18 @@ export class CloudStorageAgent extends BaseAgent {
     'private', 'confidential', 'internal'
   ];
 
-  async getSteps(config?: CloudStorageConfig): Promise<string[]> {
+  protected getSteps(): Array<{ name: string; metadata?: any }> {
     return [
-      '🔍 Generating bucket name permutations from target domain',
-      '☁️ Testing AWS S3 buckets',
-      '🔷 Testing Azure Blob Storage',
-      '📦 Testing Google Cloud Storage',
-      '💧 Testing DigitalOcean Spaces',
-      '🔶 Testing Oracle Object Storage',
-      '📂 Enumerating publicly accessible files',
-      '🔓 Testing read/write/list permissions',
-      '📥 Downloading sensitive files',
-      '🤝 Triggering handoffs for data exposure',
+      { name: 'Generating bucket name permutations from target domain', metadata: {} },
+      { name: 'Testing AWS S3 buckets', metadata: {} },
+      { name: 'Testing Azure Blob Storage', metadata: {} },
+      { name: 'Testing Google Cloud Storage', metadata: {} },
+      { name: 'Testing DigitalOcean Spaces', metadata: {} },
+      { name: 'Testing Oracle Object Storage', metadata: {} },
+      { name: 'Enumerating publicly accessible files', metadata: {} },
+      { name: 'Testing read/write/list permissions', metadata: {} },
+      { name: 'Downloading sensitive files', metadata: {} },
+      { name: 'Triggering handoffs for data exposure', metadata: {} },
     ];
   }
 
@@ -99,9 +106,10 @@ export class CloudStorageAgent extends BaseAgent {
       // Step 4: Trigger handoffs for critical exposures
       const critical = findings.filter(f => f.severity === 'critical' || f.publicWrite);
       if (critical.length > 0) {
-        await this.triggerHandoff(job, 'triage', {
+        await this.triggerHandoff('triage', {
           reason: `Found ${critical.length} critical cloud storage exposures`,
-          findings: critical,
+          context: { findings: critical },
+          priority: 'critical'
         });
       }
 
@@ -490,18 +498,7 @@ export class CloudStorageAgent extends BaseAgent {
     Logger.info(`[${this.name}] Stored ${findings.length} cloud storage findings`);
   }
 
-  private async triggerHandoff(job: any, targetAgent: string, context: any): Promise<void> {
-    Logger.info(`[${this.name}] Triggering handoff to ${targetAgent}`);
 
-    if (job.handoff) {
-      await job.handoff(targetAgent, {
-        sourceAgent: this.name,
-        reason: context.reason,
-        findings: context.findings,
-        timestamp: new Date().toISOString(),
-      });
-    }
-  }
 }
 
 export default CloudStorageAgent;

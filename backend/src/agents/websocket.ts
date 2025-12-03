@@ -75,6 +75,9 @@ export class WebSocketAgent extends BaseAgent<WebSocketJob> {
     super('websocket' as any);
   }
 
+  public readonly name: string = 'Web Socket Agent';
+  public readonly description: string = 'Web Socket agent for security analysis.';
+
   protected getSteps() {
     return [
       { name: 'Identify WebSocket endpoints', metadata: { phase: 'discovery' } },
@@ -187,7 +190,7 @@ export class WebSocketAgent extends BaseAgent<WebSocketJob> {
         programId,
         'websocket',
         'complete',
-        'success',
+        'info',
         `Found ${result.vulnerabilities.length} WebSocket vulnerabilities in ${result.executionTime}ms`
       );
 

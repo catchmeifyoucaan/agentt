@@ -68,6 +68,9 @@ export class ReportGeneratorAgent extends BaseAgent<ReportGeneratorJob> {
     super('report-generator');
   }
 
+  public readonly name: string = 'Report Generator Agent';
+  public readonly description: string = 'Generates comprehensive security reports.';
+
   protected getSteps() {
     return [
       { name: 'Load finding details' },

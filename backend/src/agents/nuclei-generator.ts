@@ -44,6 +44,9 @@ export class NucleiGeneratorAgent extends BaseAgent<NucleiGeneratorJob> {
     super('nuclei-generator');
   }
 
+  public readonly name: string = 'Nuclei Generator Agent';
+  public readonly description: string = 'Generates Nuclei templates for vulnerability scanning.';
+
   protected getSteps() {
     return [
       { name: 'Analyze vulnerability' },

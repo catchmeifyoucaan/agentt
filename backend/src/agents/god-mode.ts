@@ -71,6 +71,9 @@ export class GodModeAgent extends BaseAgent<GodModeJob> {
     super('god-mode');
   }
 
+  public readonly name: string = 'God Mode Agent';
+  public readonly description: string = 'An advanced agent with broad capabilities (placeholder).';
+
   protected getSteps() {
     return [
       { name: 'Analyze target' },
@@ -430,7 +433,7 @@ Respond with JSON array: [{ "name": "...", "priority": 10, "agents": ["scanner",
     try {
       await queue.addJob(agentType as any, {
         id: uuidv4(),
-        type: agentType,
+        type: agentType as any,
         programId,
         priority: options.priority || 5,
         status: 'pending',

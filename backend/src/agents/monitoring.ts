@@ -47,6 +47,9 @@ export class MonitoringAgent extends BaseAgent<MonitoringJob> {
     super('monitoring');
   }
 
+  public readonly name: string = 'Monitoring Agent';
+  public readonly description: string = 'Monitors systems for security events.';
+
   protected getSteps() {
     return [
       { name: 'Load baseline data' },

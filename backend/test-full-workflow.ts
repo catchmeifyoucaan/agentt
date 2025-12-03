@@ -139,8 +139,8 @@ async function runTests() {
       .catch((e) => ({ data: e.response?.data }));
     const healthCheck = { success: true, data: healthResponse.data };
     // Accept any response as "server is running" (503 is okay for stub mode)
-    if (!healthCheck.success && !healthCheck.error) {
-      logError('Server is not running! Start the backend first.');
+    if (!healthCheck.success && (healthCheck as any).error) {
+      console.error('Health check failed:', (healthCheck as any).error);
       process.exit(1);
     }
     logSuccess('Server is running (health check may be degraded in test mode)');

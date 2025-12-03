@@ -71,6 +71,9 @@ export class CachePoisoningAgent extends BaseAgent<CachePoisoningJob> {
     super('cache-poisoning');
   }
 
+  public readonly name: string = 'Cache Poisoning Agent';
+  public readonly description: string = 'Detects web cache poisoning vulnerabilities.';
+
   protected getSteps() {
     return [
       { name: 'Analyze caching behavior' },
